@@ -13,10 +13,10 @@ import { installAtlas, useInstallAvailable } from './pwa.ts'
 
 const Lab=lazy(()=>import('./Lab.tsx'))
 const spaces = [
-  { id:'atlas', label:'ATLAS', help:'調査地図', Icon:Compass },
-  { id:'lab', label:'LAB', help:'ボード', Icon:FlaskConical },
-  { id:'worlds', label:'WORLDS', help:'構想', Icon:Globe2 },
-  { id:'collection', label:'COLLECTION', help:'保存と履歴', Icon:Library },
+  { id:'atlas', label:'ATLAS', help:'調査を読む', Icon:Compass },
+  { id:'lab', label:'LAB', help:'材料をつなぐ', Icon:FlaskConical },
+  { id:'worlds', label:'WORLDS', help:'未来を考える', Icon:Globe2 },
+  { id:'collection', label:'COLLECTION', help:'記録を見る', Icon:Library },
 ] as const
 type Modal = 'search'|'settings'|'catalog'|'restore'|'board'|'ai'|'erase'
 type BoardEdit = { before:Board; after:Board }
@@ -373,7 +373,7 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
       </button>
       <nav aria-label="メインナビゲーション" className="main-nav">
         {spaces.map(({id,label,help,Icon})=><button key={id} onClick={()=>navigate(id)} aria-current={route.space===id?'page':undefined} title={help}>
-          <i className="nav-indicator"><Icon size={19}/></i><span>{label}</span>
+          <i className="nav-indicator"><Icon size={18} aria-hidden="true"/></i><span className="nav-copy"><span>{help}</span><small>{label}</small></span>
         </button>)}
       </nav>
       <div className="header-tools">
@@ -406,9 +406,9 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
         :<div className="inner"><Back onClick={()=>back('worlds')}/><Empty title="元の世界が見つかりません"><button className="button secondary" onClick={()=>open('catalog')}>調査カタログを管理</button></Empty></div>
         :<Worlds worlds={worlds} personal={personal} onWorld={id=>navigate('worlds',id)} create={()=>draft()} compare={()=>navigate('collection','compare')}/>)}
       {route.space==='collection'&&<Collection key={route.id||'saved'} catalog={catalogue} worlds={worlds} personal={personal} openRef={openRef} selectBoard={selectBoard}
-        note={saveNote} unsave={toggleSaved} restore={()=>open('restore')} importCatalog={()=>open('catalog')} erase={()=>open('erase')} initialTab={route.id==='compare'?'compare':'saved'}/>}
+        note={saveNote} unsave={toggleSaved} explore={()=>navigate('atlas')} restore={()=>open('restore')} importCatalog={()=>open('catalog')} erase={()=>open('erase')} initialTab={route.id==='compare'?'compare':'saved'}/>}
     </main>
-    {toast&&<div className="toast"><span role="status"><Check size={17} aria-hidden="true"/><span className="sr-only">{toast.text}</span></span>{toast.action&&<button className="plain-button" onClick={()=>{toast.action?.();setToast(undefined)}}>{toast.label} <ArrowRight size={15}/></button>}</div>}
+    {toast&&<div className="toast"><span className="toast-message" role="status"><Check size={17} aria-hidden="true"/>{toast.text}</span>{toast.action&&<button className="plain-button" onClick={()=>{toast.action?.();setToast(undefined)}}>{toast.label} <ArrowRight size={15}/></button>}</div>}
     {worldDraft&&<WorldEditor key={worldDraft.id} world={worldDraft} close={()=>setWorldDraft(undefined)} save={saveWorld} cards={catalogue.cards}/>}
     {modal==='search'&&<Sheet title="すべて検索" description="調査カードと世界から、名前・原語・テーマを探す。" close={close}>
       <form onSubmit={e=>{e.preventDefault();if(query.trim())searchAll()}}><Field label="検索語"><input autoFocus value={query} onChange={e=>setQuery(e.target.value)} placeholder="例：Icefin、火山、配電"/></Field>
@@ -420,12 +420,12 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
       <label className="check-field motion-setting"><input type="checkbox" checked={personal.reduce} onChange={e=>{const reduce=e.target.checked;change(old=>({...old,reduce}))}}/> 動きを減らす</label>
       <button className="button secondary" onClick={()=>open('catalog')}><Import size={16}/>調査カタログの管理</button>
     </Sheet>}
-    {modal==='erase'&&<Sheet title="個人記録をすべて消去" description="評価、保存、閲覧履歴、ボード、構想をこのブラウザから削除します。" close={close} describe>
+    {modal==='erase'&&<Sheet title="個人記録をすべて消去" description="評価、保存、閲覧履歴、ボード、構想をこのブラウザから削除します。" close={close}>
       <div className="dialog-actions"><button className="button secondary" onClick={close}>キャンセル</button>
         <button className="button danger-solid" onClick={()=>{const next=fresh();historyRef.current.clear();change(()=>next);close();notify('個人記録を消去しました。')}}>個人記録を消去する</button></div>
     </Sheet>}
     {(modal==='catalog'||modal==='restore'||modal==='board'||modal==='ai')&&<Sheet title={{catalog:'調査カタログの管理',restore:'バックアップを復元',board:'ボードを読み込む',ai:'AIの構想を取り込む'}[modal]}
-      description={{catalog:'公開原典の抜粋に、端末内で調査内容を追加できます。',restore:'復元すると、このブラウザの個人記録をバックアップの内容で置き換えます。',board:'書き出したボードJSONを追加します。',ai:'ChatGPTなどの返答から、指定形式のJSONを保存して選択します。'}[modal]} close={close} describe={modal==='restore'}>
+      description={{catalog:'公開原典の抜粋に、端末内で調査内容を追加できます。',restore:'復元すると、このブラウザの個人記録をバックアップの内容で置き換えます。',board:'書き出したボードJSONを追加します。',ai:'ChatGPTなどの返答から、指定形式のJSONを保存して選択します。'}[modal]} close={close}>
       {modal==='catalog'&&<div className="import-info"><Badge tone="mint">{local?local.snapshot:'公開原典の抜粋'}</Badge>
         <p>{local?`調査 ${local.counts?.cards||local.cards.length} 件 · 旧索引 ${local.counts?.legacy||0} 件 · 出典行 ${local.counts?.sources||0} 件`:'同梱の書き下ろし解説は17件です。ローカルで生成したSTEP 6のJSONを選べます。'}</p>
         {local?.privateIndex&&Array.isArray(local.privateIndex.remainingSources)&&<details className="coverage"><summary>カードに対応しない出典の索引</summary>

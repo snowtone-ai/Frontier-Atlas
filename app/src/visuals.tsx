@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { ArrowRight, Pause, Play } from 'lucide-react'
-import type { Detail, Scene, Visual, World } from './model.ts'
+import type { Scene, Visual, World } from './model.ts'
 
 const ice: Scene[] = [
   { label: '氷の裂け目', change: '入口を決める', effect: '観測機を氷の下へ通せる位置を選ぶ。入口に届かなければ、計画した範囲は観測できない。' },
@@ -32,12 +32,22 @@ const plain = '#7aafbb'
 const warm = '#fab784'
 const highlight = '#c6ffff'
 
-export function Diagram({ visual, step = 0, compact = false }: { visual: Visual; step?: number; compact?: boolean }) {
+const callouts: Partial<Record<Visual, [x:number,y:number,label:string][]>> = {
+  ice:[[171,55,'入口'],[311,167,'無人潜水機'],[530,194,'未測定の場所']],
+  volcano:[[264,89,'衛星レーダー'],[481,207,'ミュオン検出器'],[321,165,'照合する範囲']],
+  scroll:[[166,135,'撮影した断面'],[344,140,'たどった層'],[480,156,'文字の跡']],
+}
+
+export function Diagram({ visual, step = 0, compact = false, annotated = false, cover = false }: {
+  visual: Visual; step?: number; compact?: boolean; annotated?: boolean; cover?: boolean
+}) {
   const id = useId()
   const hot = (index: number) => compact || step === index ? highlight : plain
   const alpha = (index: number) => compact || step === index ? 1 : .36
+  const callout=annotated?callouts[visual]?.[step]:undefined
   return <svg viewBox="0 0 600 290" className={'diagram diagram-' + visual} role={compact ? undefined : 'img'}
-    aria-hidden={compact || undefined} aria-label={compact ? undefined : labels[visual]} preserveAspectRatio="xMidYMid meet">
+    aria-hidden={compact || undefined} aria-label={compact ? undefined : [labels[visual],callout?.[2]].filter(Boolean).join('・')}
+    preserveAspectRatio={cover?'xMidYMid slice':'xMidYMid meet'}>
     <defs>
       <pattern id={id+'grid'} width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#7aafbb" strokeOpacity=".13"/></pattern>
       <linearGradient id={id+'sea'} x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor="#214b63"/><stop offset="1" stopColor="#0d213d"/></linearGradient>
@@ -54,7 +64,7 @@ export function Diagram({ visual, step = 0, compact = false }: { visual: Visual;
       <g className="plot-layer" opacity={alpha(0)} stroke={hot(0)}><path d="M171 47V162" strokeWidth="2" strokeDasharray="5 5"/><circle cx="171" cy="55" r="8" fill="#92dae3"/></g>
       <g className="plot-layer" opacity={alpha(1)} stroke={hot(1)} strokeWidth="2"><path d="M172 164C251 182 300 172 349 148S425 169 466 159" fill="none" strokeDasharray="7 6"/><path d="M293 173l14-11h24l12 8-12 9h-24Z" fill={warm} stroke={warm}/><path d="M338 173 363 153m-20 23 25-4" opacity=".6"/></g>
       <g className="plot-layer" opacity={alpha(2)} stroke={hot(2)}><path d="M449 160q88-28 83 29" fill="none" strokeWidth="2" strokeDasharray="3 7"/><circle cx="530" cy="194" r="15" fill="none" strokeWidth="2"/><path d="M521 194h18m-9-9v18"/></g>
-      {!compact && <g className="plot-text"><text x="49" y="41">氷棚</text><text x="53" y="192">海水</text><text x="52" y="269">海底</text><text x="450" y="265">縮尺なし</text></g>}
+      {!compact && <g className="plot-text"><text x="49" y="41">氷棚</text><text x="53" y="192">海水</text><text x="52" y="269">海底</text>{!annotated&&<text x="450" y="265">縮尺なし</text>}</g>}
     </>}
     {visual === 'volcano' && <>
       <path d="M42 231 105 211 148 183 187 162 218 133 267 95 292 89 323 61 346 66 362 91 398 110 450 163 552 226V254H42Z" fill={'url(#'+id+'rock)'} stroke="#c38c83" strokeWidth="2"/>
@@ -63,7 +73,7 @@ export function Diagram({ visual, step = 0, compact = false }: { visual: Visual;
       <g className="plot-layer" opacity={alpha(0)} fill="none" stroke={hot(0)} strokeWidth="2"><path d="M156 65q81-69 166-24M179 79q58-44 120-24M196 94q41-34 79-21"/><path d="M227 76 267 105m22-65 37 31" strokeDasharray="4 5"/></g>
       <g className="plot-layer" opacity={alpha(1)} fill="none" stroke={hot(1)} strokeWidth="2"><path d="M142 135 481 207M129 158 481 207M162 112 481 207" strokeDasharray="5 5"/><path d="M484 209l15 12h-30Z" fill={hot(1)}/></g>
       <g className="plot-layer" opacity={alpha(2)} fill="none" stroke={hot(2)}><ellipse cx="321" cy="165" rx="60" ry="42" strokeWidth="2" strokeDasharray="4 6"/><circle cx="321" cy="165" r="7" fill={hot(2)}/></g>
-      {!compact && <g className="plot-text"><text x="47" y="36">山の模式断面</text><text x="368" y="244">観測者</text><text x="50" y="273">縮尺なし</text></g>}
+      {!compact && <g className="plot-text"><text x="47" y="36">火山の断面</text>{!annotated&&<><text x="368" y="244">観測者</text><text x="50" y="273">縮尺なし</text></>}</g>}
     </>}
     {visual === 'orbit' && <>
       <circle cx="311" cy="308" r="151" fill={'url(#'+id+'planet)'} stroke="#7bc5ce" strokeWidth="2"/>
@@ -113,16 +123,17 @@ export function Diagram({ visual, step = 0, compact = false }: { visual: Visual;
         <g stroke="#658da3" fill="none" strokeWidth="2"><path d="M128 144h341m-266-10 11 10-11 10m173-20 11 10-11 10"/>{[128,300,472].map((x,i) => <g key={x} className="plot-layer" opacity={alpha(i)} stroke={hot(i)}><circle cx={x} cy="144" r="41" fill="#16334a"/><path d={'M'+(x-13)+' 144h26m-13-13v26'}/></g>)}</g>}
       {!compact && visual === 'flow' && <g className="plot-text"><text x="105" y="219">仕組み</text><text x="275" y="219">可能性</text><text x="442" y="219">条件</text></g>}
     </>}
+    {callout&&(()=>{
+      const [x,y,label]=callout
+      const right=x<415
+      const textX=x+(right?46:-46)
+      return <g className="plate-callout">
+        <circle cx={x} cy={y} r="10"/>
+        <path d={`M${x} ${y} l${right?36:-36} -29 h${right?10:-10}`}/>
+        <text x={textX} y={y-36} textAnchor={right?'start':'end'}>{label}</text>
+      </g>
+    })()}
   </svg>
-}
-export function detailScenes(visual: Visual, detail: Detail): Scene[] {
-  const specific = domainScenes[visual]
-  if (specific) return specific
-  return [
-    { label:'仕組み', change:'どう動くか', effect:detail.mechanism },
-    { label:'可能性', change:'何ができるか', effect:detail.change },
-    { label:'成立条件', change:'何を確かめるか', effect:[detail.condition,detail.limit].filter(Boolean).join(' ') },
-  ].filter(scene => scene.effect)
 }
 export function worldScenes(world: World): Scene[] {
   if (world.scenes.length) return world.scenes
@@ -153,11 +164,6 @@ export function VisualStage({ visual, scenes, reduce = false, playLabel = '順�
     return () => clearTimeout(timer)
   }, [step, playing, scenes.length, reduce])
   return <div className="visual-stage">
-    <div className="stage-art">
-      <Diagram visual={visual} step={step}/>
-      <div className="art-legend"><span/> {labels[visual]} · 模式図</div>
-      {scenes.length > 1 && <div className="stage-counter">{step+1} / {scenes.length}</div>}
-    </div>
     {scene && <div className="stage-controls">
       <div className="scene-row" aria-label="表示する場面">
         {scenes.map((item,i) => <button key={i} className="scene-button" aria-pressed={i===step} onClick={() => {setPlaying(false);setStep(i)}}>
@@ -169,6 +175,11 @@ export function VisualStage({ visual, scenes, reduce = false, playLabel = '順�
       <div className="scene-copy" key={step} aria-live={playing?'off':'polite'}>
         <ArrowRight size={18}/><div><strong>{scene.change}</strong><p>{scene.effect}</p></div>
       </div>
+    </div>}
+    {visual!=='flow'&&<div className="stage-art">
+      <Diagram visual={visual} step={step}/>
+      <div className="art-legend">{labels[visual]} · 模式図</div>
+      {scenes.length > 1 && <div className="stage-counter">{step+1} / {scenes.length}</div>}
     </div>}
   </div>
 }

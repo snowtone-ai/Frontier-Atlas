@@ -11,6 +11,12 @@ let dialogTrigger: HTMLElement | null = null
 export function Back({onClick, children = '戻る'}: {onClick:()=>void;children?:ReactNode}) {
   return <button className="button ghost back" onClick={onClick}><ArrowLeft size={16}/>{children}</button>
 }
+export function PageIntro({id, title, description, action}: {id?:string;title:string;description:string;action?:ReactNode}) {
+  return <header className="page-intro">
+    <div><h1 id={id} tabIndex={-1} data-route-focus>{title}</h1><p>{description}</p></div>
+    {action}
+  </header>
+}
 export function Save({ saved, toggle }: { saved: boolean; toggle: () => void }) {
   return <Toggle.Root className="button secondary" pressed={saved} onPressedChange={toggle} aria-label="保存する">
     <Bookmark size={17} fill={saved?'currentColor':'none'}/> 保存
@@ -18,12 +24,12 @@ export function Save({ saved, toggle }: { saved: boolean; toggle: () => void }) 
 }
 export function Empty({ title, children, error = false }: { title: string; children?: ReactNode; error?: boolean }) {
   return <div className="empty">
-    <div role={error?'alert':'status'}><SearchX size={28} aria-hidden="true"/><strong className={error?undefined:'sr-only'}>{title}</strong></div>
+    <div role={error?'alert':'status'}><SearchX size={28} aria-hidden="true"/><strong>{title}</strong></div>
     {children}
   </div>
 }
-export function Sheet({ title, description, close, children, wide = false, describe = false }: {
-  title: string; description: string; close: () => void; children: ReactNode; wide?: boolean; describe?: boolean
+export function Sheet({ title, description, close, children, wide = false }: {
+  title: string; description: string; close: () => void; children: ReactNode; wide?: boolean
 }) {
   const trigger = useRef(dialogTrigger)
   return <Dialog.Root open onOpenChange={open => { if(!open) close() }}>
@@ -39,7 +45,7 @@ export function Sheet({ title, description, close, children, wide = false, descr
         })
       }}>
         <div className="sheet-head">
-          <div><Dialog.Title>{title}</Dialog.Title><Dialog.Description className={describe?undefined:'sr-only'}>{description}</Dialog.Description></div>
+          <div><Dialog.Title>{title}</Dialog.Title><Dialog.Description>{description}</Dialog.Description></div>
           <Dialog.Close asChild><button className="icon-button" aria-label="閉じる" title="閉じる"><X size={19}/></button></Dialog.Close>
         </div>
         {children}
