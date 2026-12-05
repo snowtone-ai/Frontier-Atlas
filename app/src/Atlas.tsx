@@ -176,7 +176,7 @@ export function AtlasDetail({card,catalog,detail,error,retry,personal,onBack,onC
     <div className="detail-grid">
       <div>
         {error?<Empty title={error}><button className="button secondary" onClick={retry}>再読み込み</button></Empty>:
-          !detail?<div className="loading-panel" role="status">調査カードを読み込み中</div>:
+          !detail?<div className="loading-panel stage-loading" role="status">調査カードを読み込み中</div>:
           <VisualStage key={card.id} visual={card.visual} scenes={detailScenes(card.visual,detail)} reduce={personal.reduce}/>}
         {detail&&<section className="panel evidence" ref={sourceSection} tabIndex={-1} aria-labelledby="sources-title">
           <div className="section-head"><div className="eyebrow"><BookOpen size={16}/> EVIDENCE</div><h2 id="sources-title">根拠と原典</h2></div>

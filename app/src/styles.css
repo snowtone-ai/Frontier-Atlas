@@ -308,6 +308,7 @@ a{color:var(--mint)}
 .empty strong{display:block;font-size:16px;color:var(--text);margin-bottom:8px}
 .empty p{margin-bottom:9px}
 .loading-panel{border:1px dashed var(--line);border-radius:10px}
+.stage-loading{display:grid;place-items:center;min-height:462px;background:var(--panel)}
 .boot{padding:60px 20px;text-align:center;color:var(--mint);font:650 18px var(--mono)}
 .boot img{display:block;margin:0 auto 11px}
 .boot span{display:block;color:var(--muted);font:14px var(--sans);margin-top:8px}
@@ -395,6 +396,7 @@ body:has([data-reduce=true]) .sheet,body:has([data-reduce=true]) .sheet-overlay{
   .row-state{display:none}
   .detail-head{margin:8px 0 14px}
   .stage-art{min-height:0}
+  .stage-loading{min-height:calc(48vw + 122px)}
   .art-legend,.stage-counter{top:6px;left:6px;font-size:10px}
   .stage-counter{left:auto;right:6px}
   .stage-controls{padding:0 8px 9px}
