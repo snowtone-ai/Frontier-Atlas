@@ -5,9 +5,9 @@ export const publicFiles = new Set([
   'index.html',
   'manifest.webmanifest',
   'THIRD-PARTY-NOTICES.txt',
-  'icons/atlas-192.png',
-  'icons/atlas-512.png',
-  'icons/atlas-maskable-512.png',
+  'icons/atlas-launcher-192.png',
+  'icons/atlas-launcher-512.png',
+  'icons/atlas-launcher-maskable-512.png',
   'data/catalog.json',
   ...Array.from({ length: 17 }, (_, index) => 'data/detail-' + (index + 1) + '.json'),
 ])

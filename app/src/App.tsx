@@ -369,7 +369,7 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
     <a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>メインコンテンツへ</a>
     <header className="topbar"><div className="topbar-inner">
       <button className="wordmark" onClick={()=>{navigate('atlas');if(route.space==='atlas'&&!route.id)window.scrollTo(0,0)}} aria-label="Frontier Atlas ホーム">
-        <img src="/icons/atlas-192.png" width="36" height="36" alt=""/><span>Frontier Atlas</span>
+        <img src="/icons/atlas-launcher-192.png" width="36" height="36" alt=""/><span>Frontier Atlas</span>
       </button>
       <nav aria-label="メインナビゲーション" className="main-nav">
         {spaces.map(({id,label,help,Icon})=><button key={id} onClick={()=>navigate(id)} aria-current={route.space===id?'page':undefined} title={help}>

@@ -67,13 +67,17 @@ test('Chrome manifest, offline relaunch and touch navigation through all spaces'
     expect(manifest.errors.filter(error => error.critical)).toEqual([])
     expect(JSON.parse(manifest.data || '{}')).toMatchObject({
       id: '/', start_url: '/', scope: '/', display: 'standalone',
-      icons: expect.arrayContaining([expect.objectContaining({ sizes: '512x512', purpose: 'maskable' })]),
+      icons: [
+        expect.objectContaining({ src: '/icons/atlas-launcher-192.png', sizes: '192x192', purpose: 'any' }),
+        expect.objectContaining({ src: '/icons/atlas-launcher-512.png', sizes: '512x512', purpose: 'any' }),
+        expect.objectContaining({ src: '/icons/atlas-launcher-maskable-512.png', sizes: '512x512', purpose: 'maskable' }),
+      ],
     })
     const cachedPaths = await page.evaluate(async () => {
       const key = (await caches.keys()).find(name => name.startsWith('frontier-atlas-v1-'))!
       return (await (await caches.open(key)).keys()).map(item => new URL(item.url).pathname)
     })
-    expect(cachedPaths).toEqual(expect.arrayContaining(['/data/catalog.json', '/data/detail-17.json', '/manifest.webmanifest']))
+    expect(cachedPaths).toEqual(expect.arrayContaining(['/data/catalog.json', '/data/detail-17.json', '/manifest.webmanifest', '/icons/atlas-launcher-maskable-512.png']))
     expect(cachedPaths.some(path => path.includes('private'))).toBe(false)
 
     await context.setOffline(true)
