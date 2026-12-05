@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { ArrowRight, Bookmark, Clock3, Download, FlaskConical, Globe2, Import, Search, Trash2 } from 'lucide-react'
 import type { Card, Catalog, Note, Personal, World } from './model.ts'
 import { emptyNote, formatDate, originLabels, searchMatch, worldRef } from './model.ts'
-import { Badge, Empty, Evaluation, Field, markDialogTrigger, Sheet } from './ui.tsx'
+import { Badge, Empty, Evaluation, Field, markDialogTrigger, PageIntro, Sheet } from './ui.tsx'
 import { backup, exportFile } from './storage.ts'
 
 type Props = {
   catalog:Catalog; worlds:World[]; personal:Personal; openRef:(ref:string)=>void; selectBoard:(id:string)=>void;
-  note:(id:string,changes:Partial<Note>)=>void; unsave:(id:string)=>void; restore:()=>void; importCatalog:()=>void; erase:()=>void; initialTab?:'saved'|'compare';
+  note:(id:string,changes:Partial<Note>)=>void; unsave:(id:string)=>void; explore:()=>void; restore:()=>void; importCatalog:()=>void; erase:()=>void; initialTab?:'saved'|'compare';
 }
 type Row = { id:string; title:string; group:string; seen:number; note:Note; saved:boolean; type:'atlas'|'world'|'missing' }
 const tabs = { saved:'保存', history:'履歴', compare:'比較・傾向', creations:'ボード・構想' }
-export function Collection({catalog,worlds,personal,openRef,selectBoard,note,unsave,restore,importCatalog,erase,initialTab='saved'}:Props) {
+export function Collection({catalog,worlds,personal,openRef,selectBoard,note,unsave,explore,restore,importCatalog,erase,initialTab='saved'}:Props) {
   const [tab,setTab]=useState<keyof typeof tabs>(initialTab)
   const [query,setQuery]=useState('')
   const [sort,setSort]=useState('recent')
@@ -45,16 +45,7 @@ export function Collection({catalog,worlds,personal,openRef,selectBoard,note,uns
     exportFile('frontier-atlas-notes.md','# 評価と構想\n\n'+[...headings,...creations].join('\n'),true)
   }
   return <div className="inner collection-page">
-    <div className="section-head page-heading split">
-      <h1 className="sr-only" tabIndex={-1} data-route-focus>COLLECTION</h1>
-      <button className="button primary" onClick={()=>exportFile('frontier-atlas-backup.json',backup(personal))}><Download size={17}/>バックアップ</button>
-    </div>
-    <div className="collection-stats panel">
-      <div><Bookmark size={19}/><span><b>{personal.saved.length}</b><small>保存した項目</small></span></div>
-      <div><Clock3 size={19}/><span><b>{seenCount}<sub> / {catalog.cards.length}</sub></b><small>閲覧した調査項目</small></span></div>
-      <div><Globe2 size={19}/><span><b>{ratedCount}<sub> / {catalog.cards.length}</sub></b><small>評価した調査項目</small></span></div>
-      <div><FlaskConical size={19}/><span><b>{personal.worlds.length}</b><small>自分の端末の構想</small></span></div>
-    </div>
+    <PageIntro title="調査と構想の記録" description="保存した項目を開き直したり、履歴から探したりできます。「比較・傾向」では評価を横に並べられます。"/>
     <div className="collection-layout">
       <section className="panel collection-card">
         <div className="segmented collection-tabs" role="group" aria-label="コレクション表示">
@@ -74,13 +65,17 @@ export function Collection({catalog,worlds,personal,openRef,selectBoard,note,uns
             <span className="record-text"><strong>{world.title}</strong><small>{originLabels[world.origin]}</small></span><ArrowRight size={15}/></button>)}
         </div>:<>
           {tab==='compare'&&<div className="comparison">
-            <h2 className="sr-only">選んだ2〜3件を比較</h2>
+            <h2>選んだ2〜3件を比較</h2>
+            <p className="muted" role="status">{compare.length<2?'下の一覧から「比較」を押して選びます。':compare.length+' 件を比較中'}</p>
             <div className="compare-cards">{compare.map(id=>{const row=resolve(id);return <div className="panel panel-padding" key={id}>
               <strong>{row.title}</strong><p>面白さ {row.note.interest||'未評価'}<br/>実現意欲 {row.note.intent||'未評価'}</p><p>{row.note.reason||'理由は未記入'}</p>
               <button className="plain-button" onClick={()=>setCompare(compare.filter(item=>item!==id))}>比較から外す</button>
             </div>})}</div>
           </div>}
-          {!filtered.length&&<Empty title={tab==='saved'?'まだ保存した項目はありません':'表示する記録がありません'}/>}
+          {!filtered.length&&<Empty title={query?'一致する記録がありません':tab==='saved'?'まだ保存した項目はありません':'表示する記録がありません'}>
+            {query?<button className="button secondary" onClick={()=>setQuery('')}>検索を解除</button>:
+              tab==='saved'&&<button className="button primary" onClick={explore}>調査を探す <ArrowRight size={16}/></button>}
+          </Empty>}
           <ul className="saved-list">{filtered.map(row=><li key={row.id}>
             <div className="saved-title">
               {row.type==='missing'?<strong>{row.title}</strong>:<button className="text-button" onClick={()=>openRef(row.id)}>{row.title}<ArrowRight size={16}/></button>}
@@ -109,8 +104,15 @@ export function Collection({catalog,worlds,personal,openRef,selectBoard,note,uns
         </>}
       </section>
       <aside className="panel panel-padding personal-settings">
-        <h2 className="sr-only">この端末の記録</h2>
+        <h2>この端末の記録</h2>
+        <div className="collection-stats">
+          <div><Bookmark size={18}/><span><b>{personal.saved.length}</b><small>保存した項目</small></span></div>
+          <div><Clock3 size={18}/><span><b>{seenCount}<sub> / {catalog.cards.length}</sub></b><small>閲覧した調査項目</small></span></div>
+          <div><Globe2 size={18}/><span><b>{ratedCount}<sub> / {catalog.cards.length}</sub></b><small>評価した調査項目</small></span></div>
+          <div><FlaskConical size={18}/><span><b>{personal.worlds.length}</b><small>端末内の構想</small></span></div>
+        </div>
         <div className="stack">
+          <button className="button secondary" onClick={()=>exportFile('frontier-atlas-backup.json',backup(personal))}><Download size={17}/>バックアップ</button>
           <button className="button secondary" onClick={restore}><Import size={17}/>バックアップを復元</button>
           <button className="button secondary" onClick={notesMarkdown}><Download size={17}/>評価・構想をMarkdownで書き出す</button>
           <button className="button ghost" onClick={importCatalog}><Import size={16}/>調査カタログの管理</button>

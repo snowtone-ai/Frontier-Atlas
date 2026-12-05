@@ -16,7 +16,7 @@ test.beforeEach(async({page,baseURL})=>{
 })
 test.afterEach(async({page})=>{expect(errors.get(page)).toEqual([])})
 async function clickNav(page:Page,label:string){
-  await page.getByRole('navigation',{name:'メインナビゲーション'}).getByRole('button',{name:label,exact:true}).click()
+  await page.getByRole('navigation',{name:'メインナビゲーション'}).getByRole('button',{name:new RegExp(`\\b${label}$`)}).click()
 }
 async function noOverflow(page:Page){
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy()
@@ -40,6 +40,8 @@ test('cross-space journey, source and relation, board editing, personal worlds, 
   await screenshot(page,'02-atlas-ice',info)
   await page.getByRole('button',{name:/原典 2 件を見る/}).click()
   await expect(page.getByRole('link',{name:/Thwaites の不均一な融解/})).toHaveAttribute('href','https://doi.org/10.1038/s41586-022-05691-0')
+  await page.locator('.claim-links').getByRole('button',{name:/Thwaites の不均一な融解/}).first().click()
+  await expect(page.locator('.source-active')).toBeFocused()
   await page.getByRole('button',{name:'LABに追加',exact:true}).click()
   await page.getByRole('button',{name:/森林の樹冠へ繰り返し到達する/}).click()
   await expect(page.getByRole('heading',{name:'森林の樹冠へ繰り返し到達する'})).toBeVisible()
@@ -228,11 +230,38 @@ test('private acquisition and full catalog restore across reload',async({page,ba
   await page.getByRole('textbox',{name:'カタログを検索'}).fill('基盤モデル')
   await page.getByRole('button',{name:/基盤モデル/}).first().click()
   await expect(page.getByRole('heading',{name:'基盤モデル',exact:true})).toBeVisible()
-  await expect(page.locator('.card-actions').getByText('旧版の分類と出典の位置を参照できます。')).toBeVisible()
+  await expect(page.getByRole('article').getByText('旧版の分類と出典の位置を参照できます。')).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading',{name:'基盤モデル',exact:true})).toBeVisible()
   await screenshot(page,'16-private-legacy',info)
   expect(forwarded).toEqual([])
+})
+test('each public research card offers a reading path, its own diagram and access to evidence',async({page})=>{
+  test.setTimeout(95_000)
+  await page.setViewportSize({width:320,height:760})
+  const response=await page.request.get('/data/catalog.json')
+  const {cards}=await response.json() as {cards:{id:string;title:string}[]}
+  const diagramTitles=new Set<string>()
+  for(const card of cards){
+    await page.goto(route('atlas',card.id))
+    await expect(page.getByRole('heading',{level:1,name:card.title})).toBeVisible()
+    await page.getByRole('button',{name:'仕組みを図で見る'}).click()
+    const title=page.locator('#mechanism-title')
+    await expect(title).toBeFocused()
+    diagramTitles.add(await title.innerText())
+    const figure=page.locator('.reading-figure')
+    await expect(figure.locator('.diagram-part button')).toHaveCount(3)
+    await figure.getByRole('button',{name:'次の図の説明'}).click()
+    await expect(figure.locator('.diagram-part button').nth(1)).toHaveAttribute('aria-pressed','true')
+    await expect(figure.locator('.diagram-explanation p')).toHaveText(/.{10,}/)
+    const evidence=page.getByRole('region',{name:'根拠と原典'})
+    await expect(evidence.getByRole('link').first()).toBeHidden()
+    await page.getByRole('button',{name:/^原典 \d+ 件を見る$/}).click()
+    await expect(evidence).toBeFocused()
+    await expect(evidence.getByRole('link').first()).toHaveAttribute('href',/^https:\/\//)
+    await noOverflow(page)
+  }
+  expect(diagramTitles.size).toBe(17)
 })
 test('rapid navigation, scroll restoration, no motion fallback and stable frame samples',async({page},info)=>{
   await page.addInitScript(()=>{

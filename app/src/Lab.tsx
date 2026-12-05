@@ -7,7 +7,7 @@ import { ArrowRight, Boxes, Copy, Download, Import, List, Link2, Map, Plus, Redo
 import type { Board, BoardNode, Card, Catalog, Detail, Personal, World } from './model.ts'
 import { addEdge, addNode, markdownBoard, removeNode, searchMatch, worldRef } from './model.ts'
 import { exportFile } from './storage.ts'
-import { Badge, Empty, Field, markDialogTrigger, Sheet } from './ui.tsx'
+import { Badge, Empty, Field, markDialogTrigger, PageIntro, Sheet } from './ui.tsx'
 
 type FlowNode=Node<{title:string;kind:string},'knowledge'>
 function KnowledgeNode({ data }: NodeProps<FlowNode>) {
@@ -89,7 +89,9 @@ export default function Lab(props:Props) {
     catch {exportFile('frontier-atlas-ai-prompt.md',prepared,true);notify('利用できるクリップボードがないため、ファイルに保存しました。')}
   }
   return <div className="inner lab-page">
-    <h1 className="sr-only" tabIndex={-1} data-route-focus>LAB</h1>
+    <PageIntro title="材料をつないで考える" description={board.nodes.length<2
+      ?'調査カードや自分のメモをボードに置きます。材料が二つそろったら、どんな関係があるか書いてみましょう。'
+      :'ボードに置いた材料を選び、どうつながるか自分の言葉で書きます。まとまった案は未来の構想にできます。'}/>
     <div className="lab-toolbar panel">
       <Field label="ボード"><select value={board.id} onChange={e=>props.selectBoard(e.target.value)}>{personal.boards.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></Field>
       <div className="tool-group">
@@ -115,6 +117,10 @@ export default function Lab(props:Props) {
             <button aria-pressed={mobileView==='list'} onClick={()=>setMobileView('list')}><List size={15}/>一覧</button>
           </div>
         </div>
+        <div className="canvas-actions">
+          <button className={'button '+(board.nodes.length<2?'primary':'secondary')} onClick={()=>open('add')}><Plus size={17}/>材料を追加</button>
+          {board.nodes.length>=2&&<button className="button primary" onClick={startConnect}><Link2 size={17}/>関係をつくる</button>}
+        </div>
         {mobileView==='map'?<div className="canvas-wrap">
           <ReactFlow<FlowNode> key={board.id} className="atlas-flow dark" nodeTypes={nodeTypes}
             nodes={nodes} edges={edges} defaultViewport={board.viewport} minZoom={.2} maxZoom={2.5}
@@ -129,7 +135,7 @@ export default function Lab(props:Props) {
             <Background gap={21} size={1.2} color="#37535f"/>
             <Controls showInteractive={false} position="bottom-left" aria-label="表示倍率と全体表示"/>
           </ReactFlow>
-          {!nodes.length&&<div className="canvas-empty"><Boxes size={35} aria-hidden="true"/></div>}
+          {!nodes.length&&<div className="canvas-empty"><Boxes size={35} aria-hidden="true"/><p>まだ材料が置かれていません</p></div>}
         </div>:<div className="board-list">
           {!board.nodes.length&&<Empty title="ボードに材料がありません"/>}
           {board.nodes.map(row=><button key={row.id} className="record-button" aria-pressed={selection===row.id}
@@ -137,10 +143,6 @@ export default function Lab(props:Props) {
           {board.edges.map(row=><button className="record-button" key={row.id} aria-pressed={selectedEdge===row.id} onClick={()=>{setSelection('');setSelectedEdge(row.id)}}>
             <Link2 size={17}/><span className="record-text"><strong>{row.label}</strong><small>{board.nodes.find(n=>n.id===row.from)?.title} → {board.nodes.find(n=>n.id===row.to)?.title}</small></span></button>)}
         </div>}
-        <div className="canvas-actions">
-          <button className="button primary" onClick={()=>open('add')}><Plus size={17}/>材料を追加</button>
-          <button className="button secondary" disabled={board.nodes.length<2} onClick={startConnect}><Link2 size={17}/>関係をつくる</button>
-        </div>
       </section>
       <aside className="lab-aside">
         {(selected||edge)&&<section className="panel panel-padding" aria-label="ボードの材料">
@@ -160,7 +162,8 @@ export default function Lab(props:Props) {
           </div>:null}
         </section>}
         <section className="panel panel-padding lab-export">
-          <button className="button primary" onClick={()=>props.editWorld(board)}><Sparkles size={17}/> 世界として描く</button>
+          <h2>ボードから構想へ</h2>
+          <button className="button secondary" onClick={()=>props.editWorld(board)}><Sparkles size={17}/> 世界として描く</button>
           <button className="button secondary" disabled={!board.nodes.length} onClick={()=>void boardText(true)}><Copy size={16}/>プロンプトをコピー</button>
           <button className="button ghost" onClick={props.createAI}><Import size={16}/>AIの構想を取り込む</button>
         </section>
