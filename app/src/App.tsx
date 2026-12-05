@@ -5,7 +5,7 @@ import { Atlas, AtlasDetail } from './Atlas.tsx'
 import { WorldDetail, WorldEditor, Worlds } from './Worlds.tsx'
 import { Collection } from './Collection.tsx'
 import { Back, Badge, Empty, Field, LinkOut, markDialogTrigger, Sheet } from './ui.tsx'
-import { addNode, applyBoardEdit, emptyFilters, fresh, makeBoard, mergeCatalogs, newId, readRoute, rel, searchMatch, userWorldId, worldRef } from './model.ts'
+import { addNode, applyBoardEdit, emptyFilters, emptyNote, fresh, makeBoard, mergeCatalogs, newId, readRoute, rel, searchMatch, userWorldId, worldRef } from './model.ts'
 import type { Board, Catalog, Detail, Note, Personal, Route, Space, Source, World } from './model.ts'
 import { importBackup, importBoard, importCreation, initialState, readJson, readStored, updatePersonal, validateCatalog, writeStored } from './storage.ts'
 import { publicDetails } from './public-index.ts'
@@ -257,7 +257,9 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
     markDialogTrigger();setPending(undefined);setInputError('');setQuery('');setEvidenceQuery('');setModal(next)
   }
   function close() {if(!working){setModal(undefined);setPending(undefined);setInputError('')}}
-  function saveNote(id:string,note:Note) {change(old=>({...old,notes:{...old.notes,[id]:note}}))}
+  function saveNote(id:string,changes:Partial<Note>) {
+    change(old=>({...old,notes:{...old.notes,[id]:{...(old.notes[id]??emptyNote),...changes}}}))
+  }
   function toggleSaved(id:string) {
     const has=state.current.saved.includes(id)
     change(old=>({...old,saved:has?old.saved.filter(ref=>ref!==id):[...new Set([...old.saved,id])]}))

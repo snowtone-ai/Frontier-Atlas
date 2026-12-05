@@ -1,7 +1,10 @@
 import { chromium, test, expect, devices } from '@playwright/test'
+import { join } from 'node:path'
 
 test('Chrome installs Atlas and preserves edits across the regular and standalone windows', async ({ baseURL }, info) => {
-  const context = await chromium.launchPersistentContext(info.outputPath('profile'), { channel: 'chrome' })
+  // Chrome's disk cache adds long nested paths to its profile on Windows.
+  const profile = join(info.project.outputDir, `profile-${info.parallelIndex}-${info.retry}`)
+  const context = await chromium.launchPersistentContext(profile, { channel: 'chrome' })
   const manifestId = new URL('/', baseURL).href
   const page = context.pages()[0]
   const client = await context.newCDPSession(page)
@@ -35,6 +38,16 @@ test('Chrome installs Atlas and preserves edits across the regular and standalon
     await expect(verify.locator('.saved-list')).toContainText('火山の内部を外から読む')
     await verify.getByRole('navigation').getByRole('button', { name: 'LAB' }).click()
     await expect(verify.getByText('2 ノード · 0 関係')).toBeVisible()
+
+    const worldURL = manifestId + '#worlds/expedition'
+    await Promise.all([page.goto(worldURL), app.goto(worldURL)])
+    await Promise.all([
+      page.getByLabel('面白さ').selectOption('A'),
+      app.getByLabel('実現意欲').selectOption('実現したい'),
+    ])
+    await verify.goto(worldURL)
+    await expect(verify.getByLabel('面白さ')).toHaveValue('A')
+    await expect(verify.getByLabel('実現意欲')).toHaveValue('実現したい')
   } finally {
     if (installed) await client.send('PWA.uninstall', { manifestId }).catch(() => {})
     await context.close()

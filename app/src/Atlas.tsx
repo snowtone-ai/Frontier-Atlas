@@ -124,7 +124,7 @@ export function Atlas({catalog,personal,local,navigate,filter,importCatalog,noti
 
 type DetailProps = {
   card: Card; catalog: Catalog; detail?: Detail; error: string; retry:()=>void; personal: Personal;
-  onBack:()=>void; onCard:(id:string)=>void; onWorld:(id:string)=>void; add:()=>void; save:()=>void; note:(value: Note)=>void;
+  onBack:()=>void; onCard:(id:string)=>void; onWorld:(id:string)=>void; add:()=>void; save:()=>void; note:(changes: Partial<Note>)=>void;
 }
 export function AtlasDetail({card,catalog,detail,error,retry,personal,onBack,onCard,onWorld,add,save,note}:DetailProps) {
   const [showAi,setShowAi]=useState(false)
