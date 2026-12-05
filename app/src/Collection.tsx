@@ -7,7 +7,7 @@ import { backup, exportFile } from './storage.ts'
 
 type Props = {
   catalog:Catalog; worlds:World[]; personal:Personal; openRef:(ref:string)=>void; selectBoard:(id:string)=>void;
-  note:(id:string,note:Note)=>void; unsave:(id:string)=>void; restore:()=>void; importCatalog:()=>void; erase:()=>void; initialTab?:'saved'|'compare';
+  note:(id:string,changes:Partial<Note>)=>void; unsave:(id:string)=>void; restore:()=>void; importCatalog:()=>void; erase:()=>void; initialTab?:'saved'|'compare';
 }
 type Row = { id:string; title:string; group:string; seen:number; note:Note; saved:boolean; type:'atlas'|'world'|'missing' }
 const tabs = { saved:'保存', history:'履歴', compare:'比較・傾向', creations:'ボード・構想' }

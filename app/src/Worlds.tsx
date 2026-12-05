@@ -40,7 +40,7 @@ export function Worlds({worlds, personal, onWorld, create, compare}:GalleryProps
     </button></li>)}</ul>}
   </div>
 }
-type WorldProps = { world:World; cards:Card[]; worlds:World[]; personal:Personal; back:()=>void; save:()=>void; note:(value:Note)=>void;
+type WorldProps = { world:World; cards:Card[]; worlds:World[]; personal:Personal; back:()=>void; save:()=>void; note:(changes:Partial<Note>)=>void;
   onCard:(id:string)=>void; onWorld:(id:string)=>void; add:()=>void; edit:()=>void; compare:()=>void }
 export function WorldDetail({world,cards,worlds,personal,back,save,note,onCard,onWorld,add,edit,compare}:WorldProps) {
   const ref=worldRef(world.id)

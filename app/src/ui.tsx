@@ -58,24 +58,23 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   return <label className="field"><span>{label}</span>{children}</label>
 }
 export function Evaluation({ note = emptyNote, onChange, compact = false }: {
-  note?: Note; onChange: (note: Note) => void; compact?: boolean
+  note?: Note; onChange: (changes: Partial<Note>) => void; compact?: boolean
 }) {
-  const set = (key: keyof Note, value: string | string[]) => onChange({ ...note, [key]: value })
   return <div className="rating">
     <div className="rating-line">
-      <Field label="面白さ"><select value={note.interest} onChange={event=>set('interest',event.target.value)}>
+      <Field label="面白さ"><select value={note.interest} onChange={event=>onChange({interest:event.target.value})}>
         <option value="">未評価</option>{interests.map(value=><option key={value}>{value}</option>)}
       </select></Field>
-      {!compact && <Field label="実現意欲"><select value={note.intent} onChange={event=>set('intent',event.target.value)}>
+      {!compact && <Field label="実現意欲"><select value={note.intent} onChange={event=>onChange({intent:event.target.value})}>
         <option value="">未評価</option>{intents.map(value=><option key={value}>{value}</option>)}
       </select></Field>}
     </div>
     {!compact && <>
-      <Field label="惹かれた理由"><textarea value={note.reason} onChange={event=>set('reason',event.target.value)} rows={2} placeholder="何を面白いと思いましたか？"/></Field>
-      <Field label="メモ"><textarea value={note.memo} onChange={event=>set('memo',event.target.value)} rows={2}/></Field>
+      <Field label="惹かれた理由"><textarea value={note.reason} onChange={event=>onChange({reason:event.target.value})} rows={2} placeholder="何を面白いと思いましたか？"/></Field>
+      <Field label="メモ"><textarea value={note.memo} onChange={event=>onChange({memo:event.target.value})} rows={2}/></Field>
       <Field label="タグ（読点で区切る）"><input key={note.tags.join('、')} defaultValue={note.tags.join('、')} onBlur={event=>{
         const tags = [...new Set(event.target.value.split(/[、,]/).map(tag=>tag.trim()).filter(Boolean))]
-        if(tags.join('、')!==note.tags.join('、')) set('tags',tags)
+        if(tags.join('、')!==note.tags.join('、')) onChange({tags})
       }}/></Field>
     </>}
   </div>
