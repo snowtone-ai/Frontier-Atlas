@@ -75,16 +75,58 @@ export function pickUnseen(cards: Card[], seen: Personal['seen'], facet?: string
 }
 export function addNode(board: Board, ref: string, title: string, memo = '') {
   if (ref && board.nodes.some(node => node.ref === ref)) return board
-  const index = board.nodes.length
-  const node: BoardNode = { id: newId(), ref, title, memo, x: (index % 3) * 230, y: Math.floor(index / 3) * 112 }
+  const node: BoardNode = { id: newId(), ref, title, memo, ...nodeSlot(board.nodes.length) }
   return { ...board, nodes: [...board.nodes, node] }
 }
+const nodeSlot = (index: number): Position => ({x:(index % 3)*230,y:Math.floor(index / 3)*112})
 export function addEdge(board: Board, from: string, to: string, label: string) {
   if (from === to || !from || !to || board.edges.some(edge => edge.from === from && edge.to === to && edge.label === label)) return board
   return { ...board, edges: [...board.edges, { id: newId(), from, to, label }] }
 }
 export function removeNode(board: Board, id: string) {
   return { ...board, nodes: board.nodes.filter(node => node.id !== id), edges: board.edges.filter(edge => edge.from !== id && edge.to !== id) }
+}
+function applyListEdit<T extends {id: string}>(current: T[], before: T[], after: T[], canAdd: (item: T) => boolean) {
+  if (before === after) return current
+  const previous = new Map(before.map(item => [item.id, item]))
+  const edited = new Map(after.map(item => [item.id, item]))
+  const retained = current.flatMap(item => {
+    const base = previous.get(item.id)
+    if (!base) return [item]
+    const next = edited.get(item.id)
+    if (!next) return []
+    const changes = Object.entries(next).filter(([key, value]) => !Object.is(value, base[key as keyof T]))
+    return changes.length ? [{...item, ...Object.fromEntries(changes)}] : [item]
+  })
+  const ids = new Set(retained.map(item => item.id))
+  return [...retained, ...after.filter(item => !previous.has(item.id) && !ids.has(item.id) && canAdd(item))]
+}
+export function applyBoardEdit(current: Board, before: Board, after: Board): Board {
+  if (current === before) return after
+  const refs = new Set(current.nodes.filter(node => node.ref).map(node => node.ref))
+  const nodes = applyListEdit(current.nodes, before.nodes, after.nodes, node => !node.ref || !refs.has(node.ref))
+  if (nodes !== current.nodes) {
+    const existing = new Set(current.nodes.map(node => node.id))
+    const occupied = new Set(nodes.filter(node => existing.has(node.id)).map(node => `${node.x}:${node.y}`))
+    let nextSlot = 0
+    for (const [index,node] of nodes.entries()) {
+      if (existing.has(node.id)) continue
+      let position: Position = node
+      while (occupied.has(`${position.x}:${position.y}`)) position = nodeSlot(nextSlot++)
+      occupied.add(`${position.x}:${position.y}`)
+      if (position !== node) nodes[index] = {...node,...position}
+    }
+  }
+  const nodeIds = new Set(nodes.map(node => node.id))
+  const edgeKeys = new Set(current.edges.map(edge => JSON.stringify([edge.from, edge.to, edge.label])))
+  const edges = applyListEdit(current.edges, before.edges, after.edges, edge => !edgeKeys.has(JSON.stringify([edge.from, edge.to, edge.label])))
+  return {
+    ...current,
+    title: before.title === after.title ? current.title : after.title,
+    viewport: before.viewport === after.viewport ? current.viewport : after.viewport,
+    nodes,
+    edges: nodes === current.nodes ? edges : edges.filter(edge => nodeIds.has(edge.from) && nodeIds.has(edge.to)),
+  }
 }
 export function mergeCatalogs(publicData: Catalog, local?: Catalog): Catalog {
   if (!local) return publicData

@@ -132,10 +132,29 @@ export async function writeStored(key: string, value: unknown) {
     transaction.onerror = () => reject(transaction.error)
   })
 }
-export const initialState = async () => {
-  const stored = await readStored<unknown>('personal')
-  return stored === undefined ? fresh() : validatePersonal(stored)
+export async function updatePersonal(fallback: Personal, transform: (current: Personal) => Personal) {
+  const db = await database()
+  return new Promise<Personal>((resolve, reject) => {
+    const transaction = db.transaction('state', 'readwrite')
+    const store = transaction.objectStore('state')
+    const request = store.get('personal')
+    let next: Personal
+    let failure: unknown
+    request.onsuccess = () => {
+      try {
+        const current = request.result as Personal | undefined
+        next = transform(current ?? fallback)
+        if (next !== current) store.put(next, 'personal')
+      } catch (error) {
+        failure = error
+        transaction.abort()
+      }
+    }
+    transaction.oncomplete = () => resolve(next)
+    transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('保存が中断されました。'))
+  })
 }
+export const initialState = () => updatePersonal(fresh(), validatePersonal)
 export function exportFile(name: string, content: unknown, markdown = false) {
   const blob = new Blob([markdown ? String(content) : JSON.stringify(content,null,2)],
     { type: markdown ? 'text/markdown;charset=utf-8' : 'application/json;charset=utf-8' })

@@ -1,5 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { ArrowLeft, ArrowUpRight, Bookmark, Check, X } from 'lucide-react'
+import * as Toggle from '@radix-ui/react-toggle'
+import { ArrowLeft, ArrowUpRight, Bookmark, SearchX, X } from 'lucide-react'
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { Note } from './model.ts'
@@ -11,15 +12,18 @@ export function Back({onClick, children = '戻る'}: {onClick:()=>void;children?
   return <button className="button ghost back" onClick={onClick}><ArrowLeft size={16}/>{children}</button>
 }
 export function Save({ saved, toggle }: { saved: boolean; toggle: () => void }) {
-  return <button className={'button '+(saved?'selected':'secondary')} onClick={toggle} aria-pressed={saved}>
-    {saved?<Check size={17}/>:<Bookmark size={17}/>} {saved?'保存済み':'保存する'}
-  </button>
+  return <Toggle.Root className="button secondary" pressed={saved} onPressedChange={toggle} aria-label="保存する">
+    <Bookmark size={17} fill={saved?'currentColor':'none'}/> 保存
+  </Toggle.Root>
 }
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="empty"><strong>{title}</strong>{children}</div>
+export function Empty({ title, children, error = false }: { title: string; children?: ReactNode; error?: boolean }) {
+  return <div className="empty">
+    <div role={error?'alert':'status'}><SearchX size={28} aria-hidden="true"/><strong className={error?undefined:'sr-only'}>{title}</strong></div>
+    {children}
+  </div>
 }
-export function Sheet({ title, description, close, children, wide = false }: {
-  title: string; description: string; close: () => void; children: ReactNode; wide?: boolean
+export function Sheet({ title, description, close, children, wide = false, describe = false }: {
+  title: string; description: string; close: () => void; children: ReactNode; wide?: boolean; describe?: boolean
 }) {
   const trigger = useRef(dialogTrigger)
   return <Dialog.Root open onOpenChange={open => { if(!open) close() }}>
@@ -35,7 +39,7 @@ export function Sheet({ title, description, close, children, wide = false }: {
         })
       }}>
         <div className="sheet-head">
-          <div><Dialog.Title>{title}</Dialog.Title><Dialog.Description>{description}</Dialog.Description></div>
+          <div><Dialog.Title>{title}</Dialog.Title><Dialog.Description className={describe?undefined:'sr-only'}>{description}</Dialog.Description></div>
           <Dialog.Close asChild><button className="icon-button" aria-label="閉じる" title="閉じる"><X size={19}/></button></Dialog.Close>
         </div>
         {children}

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { addNode, addEdge, removeNode, emptyFilters, fresh, filterCards, mergeCatalogs, pickUnseen, safeUrl, readRoute, searchMatch } from '../src/model.ts'
+import { addNode, addEdge, applyBoardEdit, removeNode, emptyFilters, fresh, filterCards, mergeCatalogs, pickUnseen, safeUrl, readRoute, searchMatch } from '../src/model.ts'
 import { backup, importBackup, validateBoard, validateCatalog } from '../src/storage.ts'
 
 const base=validateCatalog(JSON.parse(readFileSync(new URL('../public/data/catalog.json',import.meta.url),'utf8')))
@@ -45,6 +45,17 @@ test('node deduplication, edge integrity and backup round-trip',()=>{
   assert.deepEqual(importBackup(JSON.parse(JSON.stringify(backup(state)))),state)
   assert.throws(()=>importBackup({type:'frontier-atlas/backup',version:2,data:state}))
   assert.throws(()=>importBackup({...backup(state),data:{...state,saved:['x','x']}}))
+})
+test('independent board changes merge without overlapping nodes or undoing another edit',()=>{
+  const original=fresh().boards[0]
+  const first=addNode(original,'one','一')
+  const second=addNode(original,'two','二')
+  const merged=applyBoardEdit(structuredClone(first),original,second)
+  assert.deepEqual(merged.nodes.map(({ref,x,y})=>[ref,x,y]),[['one',0,0],['two',230,0]])
+  assert.deepEqual(applyBoardEdit(merged,second,original).nodes,first.nodes)
+  const withRelation=addEdge(merged,merged.nodes[0].id,merged.nodes[1].id,'関連')
+  const removed=removeNode(merged,merged.nodes[0].id)
+  assert.deepEqual(applyBoardEdit(withRelation,merged,removed).edges,[])
 })
 test('stable IDs survive catalog overlay, reject duplicate and dangling research entries',()=>{
   const copy=structuredClone(base)

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowDown, ArrowRight, Atom, Aperture, BookOpen, Boxes, ChevronRight, Compass,
-  Focus, Globe2, Import, Layers3, List, Map as MapIcon, Search, Shuffle, Sparkles, Plus, X,
+  ArrowRight, Atom, BookOpen, Boxes, ChevronRight, Compass, Crosshair,
+  Globe2, Import, Layers3, List, LoaderCircle, Map as MapIcon, Search, Shuffle, Plus, X,
 } from 'lucide-react'
 import type { Card, Catalog, Detail, Filters, Note, Personal } from './model.ts'
 import { accessLabels, emptyFilters, evidenceStates, filterCards, interests, pickUnseen, scopes } from './model.ts'
 import { Diagram, VisualStage, detailScenes } from './visuals.tsx'
 import { Back, Badge, Empty, Evaluation, Field, LinkOut, Save } from './ui.tsx'
+import { SurveyMap } from './SurveyMap.tsx'
 
 const startCard='codex/step-6-expansion/ex-04'
 const tint = ['mint','blue','amber','violet','rose','olive']
-const mapVisual = ['ice','volcano','orbit','coast','grid','water','scroll','region'] as const
 
 type AtlasProps = {
   catalog: Catalog; personal: Personal; local: boolean; navigate: (space: 'atlas'|'worlds'|'collection', id?: string)=>void;
@@ -30,63 +30,51 @@ export function Atlas({catalog,personal,local,navigate,filter,importCatalog,noti
   const facetBase=filterCards(catalog.cards,{...filters,facet:''},personal)
   const facetGroups=facets.map(name=>({name, cards:facetBase.filter(card=>card.facet===name)}))
     .sort((a,b)=>b.cards.length-a.cards.length || a.name.localeCompare(b.name,'ja'))
-  const featuredGroups=allFacets ? facetGroups : facetGroups.slice(0,6)
+  const visibleGroups=facetGroups.filter(group=>group.cards.length)
+  const showMap=view==='map'&&!filters.facet&&!filters.query.trim()
   const filterCount=Object.entries(filters).filter(([key,value])=>key!=='query' && value).length
   useEffect(()=>{sessionStorage.setItem('atlas-view',view)},[view])
   useEffect(()=>{setLimit(30)},[filters])
   const update=(part:Partial<Filters>)=>filter({...filters,...part})
-  function toMap() { section.current?.scrollIntoView({block:'start'});section.current?.focus({preventScroll:true}) }
+  function openFacet(facet:string) {
+    update({facet})
+    setView('list')
+    requestAnimationFrame(()=>section.current?.querySelector<HTMLElement>('.results-head')?.focus())
+  }
   function discover() {
     const next=pickUnseen(found.length? found : catalog.cards,personal.seen)
     if(next) navigate('atlas',next.id)
     else notify('探索できる項目がありません。')
   }
   return <div className="atlas-shell">
-    <section className="hero" aria-labelledby="hero-title">
-      <picture className="hero-image"><source media="(max-width: 650px)" srcSet="/images/under-ice-small.webp"/>
-        <img src="/images/under-ice.webp" width="1440" height="960" fetchPriority="high" alt="氷棚の下を進む無人探査機の構想イラスト"/>
-      </picture>
-      <div className="hero-shade"/>
-      <div className="hero-content">
-        <div className="eyebrow"><Aperture size={15}/> 未来探索アトラス</div>
-        <h1 id="hero-title">まだ見ぬ世界の、<br/>手がかりを探す<span>。</span></h1>
-        <p>実際の研究から可能性を見つける。<br className="desktop-break"/> 知識をつなぎ、自分が実現したい未来を描く。</p>
-        <div className="hero-actions">
-          <button className="button primary" onClick={toMap}>調査地図をひらく <ArrowDown size={17}/></button>
-          {featured && <button className="button hero-secondary" data-journey={featured.id} onClick={()=>navigate('atlas',featured.id)}>氷棚の下を測る <ArrowRight size={17}/></button>}
-        </div>
-      </div>
-      <div className="hero-caption"><span/> AI生成の構想画 · 極域探査</div>
-    </section>
-
-    <div className="atlas-meta">
-      <span><i className="status-dot"/>{local?'STEP 6 · 端末内カタログ':'公開原典 · 抜粋カタログ'}</span>
-      <span><b>{catalog.cards.length}</b> 調査・索引項目</span>
-      <span><b>{catalog.worlds.length}</b> 未来の世界</span>
-      <button className="plain-button import-link" onClick={importCatalog}><Import size={16}/>{local?'カタログの管理':'STEP 6 全件を読み込む'}</button>
-    </div>
-
     <section className="exploration" id="exploration" ref={section} tabIndex={-1} aria-labelledby="explore-title">
-      <div className="section-head split">
-        <div><div className="eyebrow"><Compass size={16}/> ATLAS</div><h2 id="explore-title">調査領域をたどる</h2></div>
-        <div className="discover-tools"><button className="icon-button" aria-label="領域横断でランダム" title="領域横断でランダム" onClick={()=>{const selected=pickUnseen(catalog.cards,{});if(selected)navigate('atlas',selected.id)}}><Shuffle size={16}/></button><button className="button secondary" onClick={discover}><Compass size={16}/> 未閲覧から発見</button></div>
-      </div>
+      <h1 className="sr-only" id="explore-title" data-route-focus tabIndex={-1}>ATLAS</h1>
       <div className="atlas-grid">
         <div className="explorer panel">
           <div className="search-bar">
             <div className="search-input"><Search size={19}/><input aria-label="カタログを検索" placeholder="名称・原語・分野" value={filters.query}
               onChange={event=>{update({query:event.target.value});if(event.target.value) setView('list')}}/>{filters.query&&<button className="icon-button" aria-label="検索語を消す" onClick={()=>update({query:''})}><X size={15}/></button>}</div>
             <div className="segmented" role="group" aria-label="カタログ表示">
-              <button aria-pressed={view==='map'} onClick={()=>{setView('map');if(filters.facet)update({facet:''})}}><MapIcon size={16}/>地図</button>
-              <button aria-pressed={view==='list'} onClick={()=>setView('list')}><List size={16}/>一覧</button>
+              <button aria-pressed={showMap} onClick={()=>{setView('map');update({facet:'',query:''})}}><MapIcon size={16}/>地図</button>
+              <button aria-pressed={!showMap} onClick={()=>setView('list')}><List size={16}/>一覧</button>
             </div>
           </div>
           <div className="chips" aria-label="調査対象の種類">
             <button className="chip" aria-pressed={!filters.scope} onClick={()=>update({scope:''})}>すべて</button>
             {scopeGroups.map(([key,name])=><button key={key} className="chip" aria-pressed={filters.scope===key} onClick={()=>update({scope:filters.scope===key?'':key})}>{name}</button>)}
-            <button className="chip filter-toggle" aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}><Layers3 size={14}/> 条件{filterCount>0?' '+filterCount:''}</button>
           </div>
-          {showFilters&&<div className="atlas-filters">
+          <div className="results-head" tabIndex={-1}>
+            <span role="status"><strong>{found.length}</strong> / {catalog.cards.length} 件 {filters.facet && <span className="facet-label">· {filters.facet}</span>}</span>
+            {(filterCount>0||filters.query)&&<button className="plain-button" onClick={()=>filter(emptyFilters)}>条件を解除</button>}
+            <div className="discover-tools">
+              <button className="icon-button" aria-expanded={showFilters} aria-controls={showFilters?'atlas-filters':undefined} aria-label={filterCount? `条件 ${filterCount} 件`:'条件'} title="条件" onClick={()=>setShowFilters(!showFilters)}>
+                <Layers3 size={17}/>{filterCount>0&&<span className="filter-badge">{filterCount}</span>}
+              </button>
+              <button className="icon-button" aria-label="領域横断でランダム" title="領域横断でランダム" onClick={()=>{const selected=pickUnseen(catalog.cards,{});if(selected)navigate('atlas',selected.id)}}><Shuffle size={16}/></button>
+              <button className="icon-button" aria-label="未閲覧から発見" title="未閲覧から発見" onClick={discover}><Compass size={18}/></button>
+            </div>
+          </div>
+          {showFilters&&<div className="atlas-filters" id="atlas-filters">
             <Field label="分類"><select value={filters.facet} onChange={e=>update({facet:e.target.value})}><option value="">すべて</option>{facets.map(f=><option key={f}>{f}</option>)}</select></Field>
             <Field label="検証状態"><select value={filters.state} onChange={e=>update({state:e.target.value})}><option value="">すべて</option>{Object.entries(evidenceStates).map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></Field>
             <Field label="成熟度・段階"><select value={filters.maturity} onChange={e=>update({maturity:e.target.value})}><option value="">すべて</option>{[...new Set(catalog.cards.map(row=>row.maturity))].sort().map(x=><option key={x}>{x}</option>)}</select></Field>
@@ -94,48 +82,40 @@ export function Atlas({catalog,personal,local,navigate,filter,importCatalog,noti
             <Field label="自分の興味"><select value={filters.interest} onChange={e=>update({interest:e.target.value})}><option value="">すべて</option>{[...interests,'未評価'].map(v=><option key={v}>{v}</option>)}</select></Field>
             <label className="check-field"><input type="checkbox" checked={filters.unread} onChange={e=>update({unread:e.target.checked})}/> 未閲覧だけ</label>
           </div>}
-          <div className="results-head" aria-live="polite"><span><strong>{found.length}</strong> / {catalog.cards.length} 件 {filters.facet && <span className="facet-label">· {filters.facet}</span>}</span>
-            {(filterCount>0||filters.query)&&<button className="plain-button" onClick={()=>filter(emptyFilters)}>条件を解除</button>}
-            {view==='map'&&!filters.facet&&<span>数値はカタログ内件数</span>}
-          </div>
-          {view==='map'&&!filters.facet&&facetBase.length>0&&<>
-            <div className="field-map" aria-label="分類別の地図">
-              {featuredGroups.filter(group=>group.cards.length).map((group,i)=>{
-                const total=catalog.cards.filter(card=>card.facet===group.name).length
-                const seen=group.cards.filter(card=>personal.seen[card.id]).length
-                const rated=group.cards.filter(card=>personal.notes[card.id]?.interest).length
-                return <button key={group.name} className={'map-tile '+tint[i%tint.length]} data-weight={i===0&&group.cards.length>2?'large':'normal'}
-                  onClick={()=>{update({facet:group.name});setView('list')}}>
-                  <div className="map-art"><Diagram visual={group.cards[0].visual==='flow'? mapVisual[i%mapVisual.length] : group.cards[0].visual} compact/></div>
-                  <div className="map-tile-label"><strong>{group.name}</strong><span>{group.cards.length} 件 · 閲覧 {seen}/{total} · 評価 {rated}/{total}</span></div><ArrowRight size={17}/>
-                </button>
-              })}
-            </div>
-            {facetGroups.length>6&&<button className="button ghost map-more" onClick={()=>setAllFacets(!allFacets)}>{allFacets?'主要な分類に戻す':`全 ${facetGroups.length} 分類を表示`}</button>}
+          {showMap&&visibleGroups.length>0&&<>
+            <SurveyMap groups={visibleGroups.slice(0,6)} seen={personal.seen} onSelect={openFacet}/>
+            {visibleGroups.length>6&&<button className="button ghost map-more" aria-expanded={allFacets} onClick={()=>setAllFacets(!allFacets)}>{allFacets?'分類を閉じる':`全 ${visibleGroups.length} 分類`}</button>}
+            {allFacets&&<ul className="record-list">{visibleGroups.slice(6).map(group=><li key={group.name}>
+              <button className="record-button" onClick={()=>openFacet(group.name)}><span className="record-text">{group.name}</span><small>{group.cards.length}</small><ChevronRight size={14}/></button>
+            </li>)}</ul>}
           </>}
           {!found.length?<Empty title="この条件に一致する項目がありません"><button className="button secondary" onClick={()=>filter(emptyFilters)}>すべて表示</button></Empty>:
-            (view==='list'||!!filters.facet)&&<ul className="record-list">
+            !showMap&&<ul className="record-list">
               {found.slice(0,limit).map(card=><li key={card.id}><button className="record-button" data-journey={card.id} onClick={()=>navigate('atlas',card.id)}>
                 <span className={'record-icon tone-'+card.visual}>{card.scope==='research'?<Atom size={20}/>:card.scope==='industry'?<Boxes size={20}/>:<Globe2 size={20}/>}</span>
                 <span className="record-text"><strong>{card.title}</strong><small>{card.original!==card.title?card.original+' · ':''}{card.facet}</small></span>
                 <span className="row-state">{personal.seen[card.id]?'閲覧済み':'未閲覧'}</span><ChevronRight size={16}/>
               </button></li>)}
             </ul>}
-          {(view==='list'||!!filters.facet)&&limit<found.length&&<button className="button secondary map-more" onClick={()=>setLimit(limit+30)}>さらに表示（残り {found.length-limit} 件）</button>}
+          {!showMap&&limit<found.length&&<button className="button secondary map-more" onClick={()=>setLimit(limit+30)}>さらに表示（残り {found.length-limit} 件）</button>}
         </div>
         <aside className="atlas-aside">
-          <div className="panel field-note">
-            <div className="eyebrow"><Focus size={15}/> 観測の入口</div>
-            <h3>見えないものを、<br/>どう測る？</h3>
-            <p>極地・火山・軌道。異なる方法で、現地でしか確かめられない変化を追う。</p>
-            {[startCard,'codex/step-6-expansion/ex-03','codex/step-6-closure-orbit/cl-orbital-seed'].map((id,i)=>{
+          <div className="panel field-note" aria-label="調査カード">
+            {featured&&<button className="field-note-link field-note-lead" aria-label={featured.title} data-journey={featured.id} onClick={()=>navigate('atlas',featured.id)}>
+              <Diagram visual={featured.visual} compact/>
+              <span><strong>{featured.title}</strong><ArrowRight size={16}/></span>
+            </button>}
+            {['codex/step-6-expansion/ex-03','codex/step-6-closure-orbit/cl-orbital-seed'].map((id,i)=>{
               const card=catalog.cards.find(row=>row.id===id)
               return card&&<button key={id} className="field-note-link" data-journey={id} onClick={()=>navigate('atlas',id)}>
-                <span className={'tiny-index '+tint[i]}>{['極域','火山','軌道'][i]}</span><span>{card.title}</span><ArrowRight size={16}/>
+                <span className={'tiny-index '+tint[i+1]}><Crosshair size={15}/></span><span>{card.title}</span><ArrowRight size={16}/>
               </button>
             })}
           </div>
-          <button className="side-link panel" onClick={()=>navigate('worlds')}><Sparkles size={22}/><span><strong>未来の世界を訪ねる</strong><small>観測の先にある風景</small></span><ArrowRight size={18}/></button>
+          <div className="atlas-meta panel">
+            <span><i className="status-dot"/>{local?'端末内カタログ':'公開カタログ'}</span>
+            <button className="icon-button" onClick={importCatalog} aria-label={local?'カタログの管理':'STEP 6 全件を読み込む'} title="調査カタログ"><Import size={17}/></button>
+          </div>
         </aside>
       </div>
     </section>
@@ -173,13 +153,14 @@ export function AtlasDetail({card,catalog,detail,error,retry,personal,onBack,onC
       {card.original!==card.title&&<p className="original-title">{card.original}</p>}
       <div className="badges"><Badge tone="mint">{evidenceStates[card.state]||'不明'}</Badge><Badge>{card.maturity}</Badge><Badge>{detail?.origin || '調査カード'}</Badge></div>
     </header>
+    <div className="action-pair detail-actions"><button className="button primary" onClick={add}><Plus size={18}/>LABに追加</button><Save saved={personal.saved.includes(card.id)} toggle={save}/></div>
     <div className="detail-grid">
       <div>
-        {error?<Empty title={error}><button className="button secondary" onClick={retry}>再読み込み</button></Empty>:
-          !detail?<div className="loading-panel stage-loading" role="status">調査カードを読み込み中</div>:
+        {error?<Empty title={error} error><button className="button secondary" onClick={retry}>再読み込み</button></Empty>:
+          !detail?<div className="loading-panel stage-loading" role="status"><LoaderCircle className="spinner" size={24}/><span className="sr-only">調査カードを読み込み中</span></div>:
           <VisualStage key={card.id} visual={card.visual} scenes={detailScenes(card.visual,detail)} reduce={personal.reduce}/>}
         {detail&&<section className="panel evidence" ref={sourceSection} tabIndex={-1} aria-labelledby="sources-title">
-          <div className="section-head"><div className="eyebrow"><BookOpen size={16}/> EVIDENCE</div><h2 id="sources-title">根拠と原典</h2></div>
+          <div className="section-head"><h2 id="sources-title">根拠と原典</h2></div>
           {detail.claims.length>0&&<ol className="claims">{detail.claims.map(claim=><li key={claim.id}>
             <div className="badges"><Badge tone={claim.state==='supported'?'mint':'amber'}>{evidenceStates[claim.state]||claim.state}</Badge><Badge>{claim.kind}</Badge></div>
             <p>{claim.text}</p>
@@ -202,13 +183,12 @@ export function AtlasDetail({card,catalog,detail,error,retry,personal,onBack,onC
       </div>
       <aside className="detail-aside">
         <div className="panel panel-padding card-actions">
-          <div className="action-pair"><button className="button primary" onClick={add}><Plus size={18}/> LABに追加</button><Save saved={personal.saved.includes(card.id)} toggle={save}/></div>
           <Evaluation compact note={personal.notes[card.id]} onChange={note}/>
-          {detail?.change&&<><h3>ここからできること</h3><p>{detail.change}</p></>}{detail?.limit&&<><h3>分かっている範囲</h3><p>{detail.limit}</p></>}
+          {detail?.change&&<><h3>用途</h3><p>{detail.change}</p></>}{detail?.limit&&<><h3>適用範囲</h3><p>{detail.limit}</p></>}
           {detail&&sources.length>0&&<button className="plain-button" onClick={()=>locateSource(sources[0].id)}><BookOpen size={16}/> 原典 {sources.length} 件を見る</button>}
         </div>
         <section className="panel panel-padding connections">
-          <h3>関係をたどる</h3>
+          <h3>関係</h3>
           <div className="relation-filters"><label className="check-field"><input type="checkbox" checked={showAi} onChange={e=>setShowAi(e.target.checked)}/> AI仮説</label>
           <label className="check-field"><input type="checkbox" checked={showUser} onChange={e=>setShowUser(e.target.checked)}/> 自分の関係</label></div>
           {links.length>0&&<button className="plain-button" aria-expanded={graph} onClick={()=>setGraph(!graph)}>{graph?'関係図を閉じる':'関係図を表示'}</button>}
@@ -221,7 +201,6 @@ export function AtlasDetail({card,catalog,detail,error,retry,personal,onBack,onC
               </button>
             })}
           </div>}
-          {links.length===0&&<p className="muted">記録された関係はありません。</p>}
           {links.slice(0,12).map(link=>{
             const to=cardMap.get((link.from===card.id?link.to:link.from)||'')
             return to&&<button key={link.id} className="connection-row" data-journey={to.id} onClick={()=>onCard(to.id)}>
@@ -233,7 +212,7 @@ export function AtlasDetail({card,catalog,detail,error,retry,personal,onBack,onC
         </section>
         <section className="related-worlds">
           {catalog.worlds.filter(world=>world.members.includes(card.id)||world.anchors.includes(card.id)).map(world=>
-            <button key={world.id} className="side-link panel" data-journey={world.id} onClick={()=>onWorld(world.id)}><Globe2 size={21}/><span><strong>{world.title}</strong><small>WORLDS で訪ねる</small></span><ArrowRight size={16}/></button>)}
+            <button key={world.id} className="side-link panel" data-journey={world.id} onClick={()=>onWorld(world.id)}><Globe2 size={21}/><span><strong>{world.title}</strong></span><ArrowRight size={16}/></button>)}
         </section>
       </aside>
     </div>
