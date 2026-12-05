@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Bookmark, Clock3, Download, FlaskConical, Globe2, Import, Library, Search, Trash2 } from 'lucide-react'
+import { ArrowRight, Bookmark, Clock3, Download, FlaskConical, Globe2, Import, Search, Trash2 } from 'lucide-react'
 import type { Card, Catalog, Note, Personal, World } from './model.ts'
 import { emptyNote, formatDate, originLabels, searchMatch, worldRef } from './model.ts'
 import { Badge, Empty, Evaluation, Field, markDialogTrigger, Sheet } from './ui.tsx'
@@ -46,7 +46,7 @@ export function Collection({catalog,worlds,personal,openRef,selectBoard,note,uns
   }
   return <div className="inner collection-page">
     <div className="section-head page-heading split">
-      <div><div className="eyebrow"><Library size={17}/> COLLECTION</div><h1 tabIndex={-1} data-route-focus>私の航海記録</h1><p>惹かれたものを残し、いくつかの世界を並べて考える。</p></div>
+      <h1 className="sr-only" tabIndex={-1} data-route-focus>COLLECTION</h1>
       <button className="button primary" onClick={()=>exportFile('frontier-atlas-backup.json',backup(personal))}><Download size={17}/>バックアップ</button>
     </div>
     <div className="collection-stats panel">
@@ -72,17 +72,15 @@ export function Collection({catalog,worlds,personal,openRef,selectBoard,note,uns
           <h2>端末内の世界</h2>
           {personal.worlds.filter(world=>searchMatch(query,[world.title,world.description])).map(world=><button className="record-button" key={world.id} onClick={()=>openRef(worldRef(world.id))}><Globe2 size={18}/>
             <span className="record-text"><strong>{world.title}</strong><small>{originLabels[world.origin]}</small></span><ArrowRight size={15}/></button>)}
-          {!personal.worlds.length&&<p className="muted">LABまたはWORLDSで世界を保存すると、ここに表示されます。</p>}
         </div>:<>
           {tab==='compare'&&<div className="comparison">
-            <h2>選んだ2〜3件を比較</h2>
-            {!compare.length&&<p className="muted">下の記録から比較したいものを選びます。</p>}
+            <h2 className="sr-only">選んだ2〜3件を比較</h2>
             <div className="compare-cards">{compare.map(id=>{const row=resolve(id);return <div className="panel panel-padding" key={id}>
               <strong>{row.title}</strong><p>面白さ {row.note.interest||'未評価'}<br/>実現意欲 {row.note.intent||'未評価'}</p><p>{row.note.reason||'理由は未記入'}</p>
               <button className="plain-button" onClick={()=>setCompare(compare.filter(item=>item!==id))}>比較から外す</button>
             </div>})}</div>
           </div>}
-          {!filtered.length&&<Empty title={tab==='saved'?'まだ保存した項目はありません':'表示する記録がありません'}><p>ATLASやWORLDSで項目を開くと履歴が残ります。</p></Empty>}
+          {!filtered.length&&<Empty title={tab==='saved'?'まだ保存した項目はありません':'表示する記録がありません'}/>}
           <ul className="saved-list">{filtered.map(row=><li key={row.id}>
             <div className="saved-title">
               {row.type==='missing'?<strong>{row.title}</strong>:<button className="text-button" onClick={()=>openRef(row.id)}>{row.title}<ArrowRight size={16}/></button>}
@@ -111,9 +109,7 @@ export function Collection({catalog,worlds,personal,openRef,selectBoard,note,uns
         </>}
       </section>
       <aside className="panel panel-padding personal-settings">
-        <div className="eyebrow"><Library size={16}/> データ管理</div>
-        <h2>この端末の記録</h2>
-        <p>記録はこのブラウザに保存されます。別の端末へ移るときやブラウザのデータを削除する前に、JSONを保存できます。</p>
+        <h2 className="sr-only">この端末の記録</h2>
         <div className="stack">
           <button className="button secondary" onClick={restore}><Import size={17}/>バックアップを復元</button>
           <button className="button secondary" onClick={notesMarkdown}><Download size={17}/>評価・構想をMarkdownで書き出す</button>

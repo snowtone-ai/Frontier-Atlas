@@ -14,12 +14,10 @@ export function Worlds({worlds, personal, onWorld, create, compare}:GalleryProps
   const filtered=worlds.filter(world=>(!origin||world.origin===origin)&&(!unrated||!personal.notes[worldRef(world.id)]?.interest)
     &&searchMatch(query,[world.title,world.description,world.role,originLabels[world.origin]]))
   return <div className="inner worlds-page">
-    <div className="section-head page-heading split">
-      <div><div className="eyebrow"><Globe2 size={17}/> WORLDS</div><h1 tabIndex={-1} data-route-focus>未来を訪ねる</h1><p>世界を動かす仕組みと、そこで自分が担いたい役割を比べる。</p></div>
-      <button className="button primary" onClick={create}><Plus size={18}/>自分の構想を描く</button>
-    </div>
+    <h1 className="sr-only" tabIndex={-1} data-route-focus>WORLDS</h1>
     <div className="world-toolbar panel">
       <label className="search-input"><Search size={18}/><input aria-label="世界を検索" value={query} onChange={e=>setQuery(e.target.value)} placeholder="世界の名前・内容を検索"/></label>
+      <button className="icon-button world-add" onClick={create} aria-label="新しい構想" title="新しい構想"><Plus size={21}/></button>
       <div className="chips">{[['','すべて'],...Object.entries(originLabels)].map(([key,label])=><button key={key} className="chip" aria-pressed={origin===key} onClick={()=>setOrigin(key)}>{label}</button>)}</div>
       <label className="check-field"><input type="checkbox" checked={unrated} onChange={e=>setUnrated(e.target.checked)}/>未評価</label>
     </div>
@@ -32,10 +30,10 @@ export function Worlds({worlds, personal, onWorld, create, compare}:GalleryProps
     {mode==='gallery'?<div className="world-grid">
       {filtered.map(world=><button key={world.id} className="world-card panel" data-journey={world.id} onClick={()=>onWorld(world.id)}>
         <div className="world-card-visual">
-          {world.id==='expedition'?<img src="/images/under-ice-small.webp" width="768" height="512" loading="lazy" alt="氷棚を探索する潜航機のAI生成構想画"/>:<Diagram compact visual={world.visual}/>}
+          <Diagram compact visual={world.visual}/>
           <Badge tone={world.origin==='ai'?'violet':world.origin==='user'?'amber':'mint'}>{originLabels[world.origin]}</Badge>
         </div>
-        <div className="world-card-copy"><h2>{world.title}</h2><p>{world.description}</p><span className="world-enter">世界を訪ねる <ArrowRight size={17}/></span></div>
+        <div className="world-card-copy"><h2>{world.title}</h2><ArrowRight size={16}/></div>
       </button>)}
     </div>:<ul className="record-list panel">{filtered.map(world=><li key={world.id}><button className="record-button" data-journey={world.id} onClick={()=>onWorld(world.id)}>
       <Globe2 size={20}/><span className="record-text"><strong>{world.title}</strong><small>{originLabels[world.origin]} · {world.description}</small></span><ChevronRight size={16}/>
@@ -57,10 +55,11 @@ export function WorldDetail({world,cards,worlds,personal,back,save,note,onCard,o
       <p>{world.description}</p>
       <div className="badges"><Badge tone={world.origin==='ai'?'violet':'mint'}>{originLabels[world.origin]}</Badge><Badge>定性的なシナリオ</Badge></div>
     </header>
+    <div className="action-pair detail-actions"><button className="button secondary" onClick={add}><Plus size={18}/>LABに追加</button><Save saved={personal.saved.includes(ref)} toggle={save}/></div>
     <div className="detail-grid">
       <div><VisualStage key={world.id} visual={world.visual} scenes={worldScenes(world)} reduce={personal.reduce} playLabel="場面を順に見る"/>
-        <div className="panel panel-padding world-research"><h2>世界を支える知識</h2>
-          <p>{world.evidence||'根拠の記録を追加できます。'}</p>
+        <div className="panel panel-padding world-research"><h2>根拠</h2>
+          {world.evidence&&<p>{world.evidence}</p>}
           {members.length?<ul className="record-list">{members.slice(0,all?undefined:5).map(card=><li key={card.id}><button className="record-button" data-journey={card.id} onClick={()=>onCard(card.id)}>
             <Compass size={18}/><span className="record-text"><strong>{card.title}</strong><small>{card.facet} · ATLASで原典を確認</small></span><ArrowRight size={15}/>
           </button></li>)}</ul>:<p className="muted">参照できる調査カードがありません。</p>}
@@ -70,17 +69,16 @@ export function WorldDetail({world,cards,worlds,personal,back,save,note,onCard,o
       </div>
       <aside className="detail-aside">
         <section className="panel panel-padding">
-          <div className="action-pair"><Save saved={personal.saved.includes(ref)} toggle={save}/><button className="button secondary" onClick={add}><Plus size={18}/>LABに追加</button></div>
-          <h3>この世界への評価</h3><Evaluation note={personal.notes[ref]} onChange={note}/>
+          <h3 className="sr-only">構想の評価</h3><Evaluation note={personal.notes[ref]} onChange={note}/>
           <button className="plain-button" onClick={compare}>コレクションで比較 <ArrowRight size={15}/></button>
           {world.origin!=='existing'&&world.id.startsWith('user-')&&<button className="button secondary" onClick={edit}>構想を編集</button>}
         </section>
         <section className="panel panel-padding">
-          <h3>まだ確かめたいこと</h3><p>{world.uncertainty||'未記入'}</p>
-          <h3>自分が担う役割</h3><p>{world.role||'未記入'}</p>
+          <h3>不確実性</h3><p>{world.uncertainty||'—'}</p>
+          <h3>役割</h3><p>{world.role||'—'}</p>
         </section>
         <section className="panel panel-padding">
-          <h3>別の領域も訪ねる</h3>
+          <h3 className="sr-only">関連する構想</h3>
           {leads.map(item=><button key={item.id} className="connection-row" data-journey={item.id} onClick={()=>onWorld(item.id)}><span><small>{originLabels[item.origin]}</small>{item.title}</span><ArrowRight size={16}/></button>)}
         </section>
       </aside>

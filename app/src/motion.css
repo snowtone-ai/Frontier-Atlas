@@ -1,0 +1,13 @@
+/* Open Props, MIT, f39ab7c377a0e047f930982e3611bbc95254a260. */
+:where(html) {
+  --ease-out-3: cubic-bezier(0, 0, .3, 1);
+}
+@keyframes fade-in {
+  to { opacity: 1 }
+}
+@keyframes fade-out {
+  to { opacity: 0 }
+}
+@keyframes spin {
+  to { transform: rotate(1turn) }
+}

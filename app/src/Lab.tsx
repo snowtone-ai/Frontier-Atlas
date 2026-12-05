@@ -3,7 +3,7 @@ import {
   Background, Controls, Handle, Position, ReactFlow, useNodesState, type Connection, type Edge, type Node, type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { ArrowRight, Boxes, Copy, Download, FlaskConical, Import, List, Link2, Map, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, Boxes, Copy, Download, Import, List, Link2, Map, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react'
 import type { Board, BoardNode, Card, Catalog, Detail, Personal, World } from './model.ts'
 import { addEdge, addNode, markdownBoard, removeNode, searchMatch, worldRef } from './model.ts'
 import { exportFile } from './storage.ts'
@@ -32,7 +32,7 @@ export default function Lab(props:Props) {
   const [nodes,setNodes,onNodesChange]=useNodesState<FlowNode>(flowNodes(board,''))
   const [selectedEdge,setSelectedEdge]=useState('')
   const [panel,setPanel]=useState<'add'|'connect'|'rename'|'export'|''>('')
-  const [mobileView,setMobileView]=useState<'list'|'map'>(()=>matchMedia('(max-width: 760px)').matches?'list':'map')
+  const [mobileView,setMobileView]=useState<'list'|'map'>(()=>matchMedia('(max-width:760px), (max-width:920px) and (max-height:500px) and (pointer:coarse)').matches?'list':'map')
   const [query,setQuery]=useState('')
   const [customTitle,setCustomTitle]=useState('')
   const [name,setName]=useState(board.title)
@@ -89,10 +89,7 @@ export default function Lab(props:Props) {
     catch {exportFile('frontier-atlas-ai-prompt.md',prepared,true);notify('利用できるクリップボードがないため、ファイルに保存しました。')}
   }
   return <div className="inner lab-page">
-    <div className="section-head page-heading split">
-      <div><div className="eyebrow"><FlaskConical size={17}/> LAB</div><h1 tabIndex={-1} data-route-focus>知識をつなぐ</h1><p>調査カードを置き、自分の問いと関係を描く。</p></div>
-      <button className="button primary" onClick={()=>props.editWorld(board)}><Sparkles size={17}/> 世界として描く</button>
-    </div>
+    <h1 className="sr-only" tabIndex={-1} data-route-focus>LAB</h1>
     <div className="lab-toolbar panel">
       <Field label="ボード"><select value={board.id} onChange={e=>props.selectBoard(e.target.value)}>{personal.boards.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select></Field>
       <div className="tool-group">
@@ -132,9 +129,9 @@ export default function Lab(props:Props) {
             <Background gap={21} size={1.2} color="#37535f"/>
             <Controls showInteractive={false} position="bottom-left" aria-label="表示倍率と全体表示"/>
           </ReactFlow>
-          {!nodes.length&&<div className="canvas-empty"><Boxes size={33}/><h2>最初の材料を置く</h2><p>ATLASからカードを持ち込むか、ここで自分の問いを加えます。</p><button className="button primary" onClick={()=>open('add')}><Plus size={16}/>材料を追加</button></div>}
+          {!nodes.length&&<div className="canvas-empty"><Boxes size={35} aria-hidden="true"/></div>}
         </div>:<div className="board-list">
-          {!board.nodes.length&&<Empty title="ボードに材料がありません"><button className="button primary" onClick={()=>open('add')}>材料を追加</button></Empty>}
+          {!board.nodes.length&&<Empty title="ボードに材料がありません"/>}
           {board.nodes.map(row=><button key={row.id} className="record-button" aria-pressed={selection===row.id}
             onClick={()=>{setSelection(row.id);setSelectedEdge('')}}><span className="record-text"><strong>{row.title}</strong><small>{row.memo||(!refExists(row.ref)?'元情報が見つからない':row.ref?'調査・構想':'自作ノード')}</small></span><ArrowRight size={16}/></button>)}
           {board.edges.map(row=><button className="record-button" key={row.id} aria-pressed={selectedEdge===row.id} onClick={()=>{setSelection('');setSelectedEdge(row.id)}}>
@@ -143,12 +140,10 @@ export default function Lab(props:Props) {
         <div className="canvas-actions">
           <button className="button primary" onClick={()=>open('add')}><Plus size={17}/>材料を追加</button>
           <button className="button secondary" disabled={board.nodes.length<2} onClick={startConnect}><Link2 size={17}/>関係をつくる</button>
-          <small>変更は端末内に保存</small>
         </div>
       </section>
       <aside className="lab-aside">
-        <section className="panel panel-padding">
-          <div className="eyebrow"><Boxes size={16}/> ボードの材料</div>
+        {(selected||edge)&&<section className="panel panel-padding" aria-label="ボードの材料">
           {selected?<div className="node-inspector" key={selected.id}>
             <h3>{selected.title}</h3>
             <Badge>{selected.ref?'参照ノード':'自作ノード'}</Badge>
@@ -162,11 +157,10 @@ export default function Lab(props:Props) {
             <h3>{edge.label}</h3><Badge>あなたの関係</Badge>
             <div className="stack"><button className="button secondary" onClick={()=>{setFrom(edge.from);setTo(edge.to);setLabel(edge.label);open('connect')}}>関係を編集</button>
               <button className="button ghost danger" onClick={()=>{saveBoard({...board,edges:board.edges.filter(row=>row.id!==edge.id)});setSelectedEdge('');notify('関係を削除しました。元に戻せます。')}}><Trash2 size={15}/>関係を削除</button></div>
-          </div>:<p className="muted">材料や関係線を選ぶと、メモや参照先を確認できます。</p>}
-        </section>
+          </div>:null}
+        </section>}
         <section className="panel panel-padding lab-export">
-          <div className="eyebrow"><Sparkles size={16}/> 構想を広げる</div>
-          <p>このボードで選んだ材料と原典を、ChatGPTに貼れる形で持ち出せます。</p>
+          <button className="button primary" onClick={()=>props.editWorld(board)}><Sparkles size={17}/> 世界として描く</button>
           <button className="button secondary" disabled={!board.nodes.length} onClick={()=>void boardText(true)}><Copy size={16}/>プロンプトをコピー</button>
           <button className="button ghost" onClick={props.createAI}><Import size={16}/>AIの構想を取り込む</button>
         </section>
@@ -175,7 +169,7 @@ export default function Lab(props:Props) {
     {panel==='add'&&<Sheet title="材料を追加" description="調査カード、世界、または自分のメモを置く。" close={()=>setPanel('')}>
       <Field label="カタログ内を検索"><input autoFocus value={query} onChange={e=>setQuery(e.target.value)}/></Field>
       <ul className="command-results">{list.slice(0,20).map(row=><li key={row.id}><button className="record-button" onClick={()=>add(row.id,row.title)}><span className="record-text"><strong>{row.title}</strong><small>{row.meta}</small></span><Plus size={16}/></button></li>)}</ul>
-      {!list.length&&<p className="muted">一致する項目がありません。</p>}
+      {!list.length&&<Empty title="一致する項目がありません"/>}
       {list.length>20&&<small className="muted">先頭20件 · 検索で絞り込めます</small>}
       <form className="inline-form" onSubmit={e=>{e.preventDefault();if(customTitle.trim())add('',customTitle.trim())}}>
         <Field label="自作ノードの名称"><input value={customTitle} onChange={e=>setCustomTitle(e.target.value)}/></Field>

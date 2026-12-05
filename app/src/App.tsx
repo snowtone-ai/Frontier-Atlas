@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowRight, Compass, FlaskConical, Globe2, Import, Library, Search, Settings2 } from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, Check, Compass, FlaskConical, Globe2, Import, Library, LoaderCircle, Search, Settings2 } from 'lucide-react'
 import { Atlas, AtlasDetail } from './Atlas.tsx'
 import { WorldDetail, WorldEditor, Worlds } from './Worlds.tsx'
 import { Collection } from './Collection.tsx'
@@ -9,13 +9,14 @@ import { addNode, emptyFilters, fresh, makeBoard, mergeCatalogs, newId, readRout
 import type { Board, Catalog, Detail, Note, Personal, Route, Space, Source, World } from './model.ts'
 import { importBackup, importBoard, importCreation, initialState, readJson, readStored, validateCatalog, writeStored } from './storage.ts'
 import { publicDetails } from './public-index.ts'
+import { installAtlas, useInstallAvailable } from './pwa.ts'
 
 const Lab=lazy(()=>import('./Lab.tsx'))
 const spaces = [
   { id:'atlas', label:'ATLAS', help:'調査地図', Icon:Compass },
-  { id:'lab', label:'LAB', help:'知識をつなぐ', Icon:FlaskConical },
-  { id:'worlds', label:'WORLDS', help:'未来の世界', Icon:Globe2 },
-  { id:'collection', label:'COLLECTION', help:'航海記録', Icon:Library },
+  { id:'lab', label:'LAB', help:'ボード', Icon:FlaskConical },
+  { id:'worlds', label:'WORLDS', help:'構想', Icon:Globe2 },
+  { id:'collection', label:'COLLECTION', help:'保存と履歴', Icon:Library },
 ] as const
 type Modal = 'search'|'settings'|'catalog'|'restore'|'board'|'ai'|'erase'
 type Input = { kind:'catalog'; catalog:Catalog } | {kind:'restore'; personal:Personal} | {kind:'board'; board:Board} | {kind:'ai'; world:World}
@@ -50,12 +51,13 @@ export default function App() {
     })
     return ()=>{active=false}
   },[loadAttempt])
-  if(loadError) return <main className="boot"><Empty title={loadError}><button className="button primary" onClick={()=>setLoadAttempt(loadAttempt+1)}>再読み込み</button></Empty></main>
-  if(!base||!personal) return <main className="boot" role="status"><img src="/atlas.svg" width="42" height="42" alt=""/> FRONTIER ATLAS<span>カタログを読み込み中</span></main>
+  if(loadError) return <main className="boot"><Empty title={loadError} error><button className="button primary" onClick={()=>setLoadAttempt(loadAttempt+1)}>再読み込み</button></Empty></main>
+  if(!base||!personal) return <main className="boot" role="status"><LoaderCircle className="spinner" size={26}/><span className="sr-only">カタログを読み込み中</span></main>
   return <Workspace base={base} initial={personal} initialLocal={local} blockedSave={writeError}/>
 }
 
 function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initial:Personal;initialLocal?:StoredCatalog;blockedSave:string}) {
+  const canInstall=useInstallAvailable()
   const [local,setLocal]=useState(initialLocal)
   const [personal,setPersonal]=useState(initial)
   const state=useRef(initial)
@@ -110,7 +112,7 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
     rememberView(next)
     currentRoute.current=next
     transition.current?.skipTransition()
-    if(!animate||isReduced()||!document.startViewTransition) {
+    if(!animate||!previous.id&&!next.id||isReduced()||matchMedia('(max-width: 760px), (pointer: coarse)').matches||!document.startViewTransition) {
       flushSync(()=>setRoute(next))
       return
     }
@@ -304,7 +306,7 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
     change(old=>({...old,filters:{...emptyFilters,query}}))
     sessionStorage.setItem('atlas-view','list')
     setModal(undefined)
-    navigate('atlas')
+    navigate('atlas',undefined,false)
     requestAnimationFrame(()=>{const target=document.getElementById('exploration');target?.scrollIntoView({block:'start'});target?.focus({preventScroll:true})})
   }
   const currentTitle=selectedCard?.title||selectedWorld?.title
@@ -312,14 +314,16 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
     <a className="skip-link" href="#main-content" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>メインコンテンツへ</a>
     <header className="topbar"><div className="topbar-inner">
       <button className="wordmark" onClick={()=>{navigate('atlas');if(route.space==='atlas'&&!route.id)window.scrollTo(0,0)}} aria-label="Frontier Atlas ホーム">
-        <img src="/atlas.svg" width="38" height="38" alt=""/><span>FRONTIER<span> ATLAS</span></span>
+        <img src="/icons/atlas-192.png" width="36" height="36" alt=""/><span>Frontier Atlas</span>
       </button>
       <nav aria-label="メインナビゲーション" className="main-nav">
         {spaces.map(({id,label,help,Icon})=><button key={id} onClick={()=>navigate(id)} aria-current={route.space===id?'page':undefined} title={help}>
-          <Icon size={17}/><span>{label}</span>
+          <i className="nav-indicator"><Icon size={19}/></i><span>{label}</span>
         </button>)}
       </nav>
       <div className="header-tools">
+        {canInstall&&<button className="icon-button install-button" aria-label="アプリをインストール" title="アプリをインストール"
+          onClick={()=>void installAtlas().catch(()=>notify('Chrome のメニューからインストールできます。'))}><ArrowDownToLine size={19}/></button>}
         <button className="global-search" onClick={()=>open('search')} aria-label="すべて検索"><Search size={17}/><span>検索</span><kbd>Ctrl K</kbd></button>
         <button className="icon-button settings-button" aria-label="設定" title="設定" onClick={()=>open('settings')}><Settings2 size={19}/></button>
       </div>
@@ -332,7 +336,7 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
           onBack={()=>back('atlas')} add={()=>bring(selectedCard.id,selectedCard.title)} save={()=>toggleSaved(selectedCard.id)} note={value=>saveNote(selectedCard.id,value)}/>
         :<div className="inner"><Back onClick={()=>back('atlas')}/><Empty title="元情報が見つかりません"><button className="button secondary" onClick={()=>open('catalog')}>調査カタログを管理</button></Empty></div>
         :<Atlas catalog={catalogue} personal={personal} local={!!local} navigate={navigate} filter={filters=>change(old=>({...old,filters}))} importCatalog={()=>open('catalog')} notify={notify}/>)}
-      {route.space==='lab'&&<Suspense fallback={<div className="inner loading-panel" role="status">LABを読み込み中</div>}>
+      {route.space==='lab'&&<Suspense fallback={<div className="inner loading-panel" role="status"><LoaderCircle className="spinner" size={23}/><span className="sr-only">LABを読み込み中</span></div>}>
         <Lab key={board.id} catalog={catalogue} personal={personal} board={board} worldList={worlds} canUndo={!!thread?.undo.length} canRedo={!!thread?.redo.length}
           selectBoard={selectBoard} newBoard={()=>{appendBoard(makeBoard('新しいボード'));notify('ボードを作成しました。')}}
           duplicateBoard={()=>{appendBoard({...board,id:newId(),title:board.title+' のコピー'});notify('ボードを複製しました。')}}
@@ -349,26 +353,24 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
       {route.space==='collection'&&<Collection key={route.id||'saved'} catalog={catalogue} worlds={worlds} personal={personal} openRef={openRef} selectBoard={selectBoard}
         note={saveNote} unsave={toggleSaved} restore={()=>open('restore')} importCatalog={()=>open('catalog')} erase={()=>open('erase')} initialTab={route.id==='compare'?'compare':'saved'}/>}
     </main>
-    <footer className="footer"><span>FRONTIER ATLAS</span><span>{local?'端末内カタログ':'公開原典の抜粋'} · 個人記録はこの端末に保存</span></footer>
-    {toast&&<div className="toast" role="status"><i className="status-dot"/><span>{toast.text}</span>{toast.action&&<button className="plain-button" onClick={()=>{toast.action?.();setToast(undefined)}}>{toast.label} <ArrowRight size={15}/></button>}</div>}
+    {toast&&<div className="toast"><span role="status"><Check size={17} aria-hidden="true"/><span className="sr-only">{toast.text}</span></span>{toast.action&&<button className="plain-button" onClick={()=>{toast.action?.();setToast(undefined)}}>{toast.label} <ArrowRight size={15}/></button>}</div>}
     {worldDraft&&<WorldEditor key={worldDraft.id} world={worldDraft} close={()=>setWorldDraft(undefined)} save={saveWorld} cards={catalogue.cards}/>}
     {modal==='search'&&<Sheet title="すべて検索" description="調査カードと世界から、名前・原語・テーマを探す。" close={close}>
       <form onSubmit={e=>{e.preventDefault();if(query.trim())searchAll()}}><Field label="検索語"><input autoFocus value={query} onChange={e=>setQuery(e.target.value)} placeholder="例：Icefin、火山、配電"/></Field>
       <button className="button secondary" disabled={!query.trim()}>ATLASの検索結果を見る</button></form>
-      {query.trim()&&!commandMatches.length&&<p className="muted">一致する項目がありません。</p>}
+      {query.trim()&&!commandMatches.length&&<Empty title="一致する項目がありません"/>}
       <ul className="command-results">{commandMatches.slice(0,18).map(item=><li key={item.ref}><button className="record-button" onClick={()=>{close();openRef(item.ref)}}><span className="record-text"><strong>{item.title}</strong><small>{item.sub}</small></span><ArrowRight size={16}/></button></li>)}</ul>
     </Sheet>}
     {modal==='settings'&&<Sheet title="設定" description="表示とこのブラウザのデータを管理する。" close={close}>
       <label className="check-field motion-setting"><input type="checkbox" checked={personal.reduce} onChange={e=>change(old=>({...old,reduce:e.target.checked}))}/> 動きを減らす</label>
-      <p className="muted">OSの縮小動作設定にも従います。</p>
       <button className="button secondary" onClick={()=>open('catalog')}><Import size={16}/>調査カタログの管理</button>
     </Sheet>}
-    {modal==='erase'&&<Sheet title="個人記録をすべて消去" description="評価、保存、閲覧履歴、ボード、構想をこのブラウザから削除します。" close={close}>
+    {modal==='erase'&&<Sheet title="個人記録をすべて消去" description="評価、保存、閲覧履歴、ボード、構想をこのブラウザから削除します。" close={close} describe>
       <div className="dialog-actions"><button className="button secondary" onClick={close}>キャンセル</button>
         <button className="button danger-solid" onClick={()=>{const next=fresh();historyRef.current.clear();replace(next);close();notify('個人記録を消去しました。')}}>個人記録を消去する</button></div>
     </Sheet>}
     {(modal==='catalog'||modal==='restore'||modal==='board'||modal==='ai')&&<Sheet title={{catalog:'調査カタログの管理',restore:'バックアップを復元',board:'ボードを読み込む',ai:'AIの構想を取り込む'}[modal]}
-      description={{catalog:'公開原典の抜粋に、端末内で調査内容を追加できます。',restore:'復元すると、このブラウザの個人記録をバックアップの内容で置き換えます。',board:'書き出したボードJSONを追加します。',ai:'ChatGPTなどの返答から、指定形式のJSONを保存して選択します。'}[modal]} close={close}>
+      description={{catalog:'公開原典の抜粋に、端末内で調査内容を追加できます。',restore:'復元すると、このブラウザの個人記録をバックアップの内容で置き換えます。',board:'書き出したボードJSONを追加します。',ai:'ChatGPTなどの返答から、指定形式のJSONを保存して選択します。'}[modal]} close={close} describe={modal==='restore'}>
       {modal==='catalog'&&<div className="import-info"><Badge tone="mint">{local?local.snapshot:'公開原典の抜粋'}</Badge>
         <p>{local?`調査 ${local.counts?.cards||local.cards.length} 件 · 旧索引 ${local.counts?.legacy||0} 件 · 出典行 ${local.counts?.sources||0} 件`:'同梱の書き下ろし解説は17件です。ローカルで生成したSTEP 6のJSONを選べます。'}</p>
         {local?.privateIndex&&Array.isArray(local.privateIndex.remainingSources)&&<details className="coverage"><summary>カードに対応しない出典の索引</summary>
