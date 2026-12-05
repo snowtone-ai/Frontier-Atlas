@@ -1,6 +1,6 @@
 import { chromium, test, expect, devices } from '@playwright/test'
 
-test('Chrome installs and launches a standalone Atlas window', async ({ baseURL }, info) => {
+test('Chrome installs Atlas and preserves edits across the regular and standalone windows', async ({ baseURL }, info) => {
   const context = await chromium.launchPersistentContext(info.outputPath('profile'), { channel: 'chrome' })
   const manifestId = new URL('/', baseURL).href
   const page = context.pages()[0]
@@ -19,6 +19,22 @@ test('Chrome installs and launches a standalone Atlas window', async ({ baseURL 
     const app = await launched
     await expect(app.locator('.survey')).toBeVisible()
     expect(await app.evaluate(() => matchMedia('(display-mode: standalone)').matches)).toBe(true)
+
+    await Promise.all([
+      page.goto(manifestId + '#atlas/' + encodeURIComponent('codex/step-6-expansion/ex-04')),
+      app.goto(manifestId + '#atlas/' + encodeURIComponent('codex/step-6-expansion/ex-03')),
+    ])
+    await Promise.all([page, app].map(async window => {
+      await window.getByRole('button', { name: '保存する' }).click()
+      await window.getByRole('button', { name: 'LABに追加' }).click()
+    }))
+    await page.getByRole('navigation').getByRole('button', { name: 'WORLDS' }).click()
+    const verify = await context.newPage()
+    await verify.goto(manifestId + '#collection')
+    await expect(verify.locator('.saved-list')).toContainText('氷棚の下を測る')
+    await expect(verify.locator('.saved-list')).toContainText('火山の内部を外から読む')
+    await verify.getByRole('navigation').getByRole('button', { name: 'LAB' }).click()
+    await expect(verify.getByText('2 ノード · 0 関係')).toBeVisible()
   } finally {
     if (installed) await client.send('PWA.uninstall', { manifestId }).catch(() => {})
     await context.close()
@@ -78,6 +94,7 @@ test('Chrome manifest, offline relaunch and touch navigation through all spaces'
     expect(await offline.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy()
     await offline.getByRole('button', { name: '地図', exact: true }).tap()
     await offline.evaluate(() => scrollTo(0, 0))
+    expect(await offline.locator('.survey-hit').evaluateAll(targets => Math.min(...targets.map(target => target.getBoundingClientRect().width)))).toBeGreaterThanOrEqual(44)
     await offline.screenshot({ path: info.outputPath('atlas-touch-320.png') })
     await offline.setViewportSize({ width: 844, height: 390 })
     await expect(offline.locator('.survey')).toBeVisible()

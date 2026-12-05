@@ -42,7 +42,7 @@ export function SurveyMap({ groups, seen, onSelect }: {
           <circle className="survey-dot" cx={x} cy={y} r={4 + 10 * Math.sqrt(cards.length / maximum)}/>
           <circle className="survey-visited" cx={x} cy={y} r="20" pathLength="100"
             strokeDasharray={`${100 * visited / cards.length} 100`} transform={`rotate(-90 ${x} ${y})`}/>
-          <circle className="survey-hit" cx={x} cy={y} r="34"><title>{name} {visited}/{cards.length}</title></circle>
+          <circle className="survey-hit" cx={x} cy={y} r="37"><title>{name} {visited}/{cards.length}</title></circle>
         </g>)}
       </svg>
       <div className="survey-count"><CircleDot size={13}/><b aria-label={`表示内の閲覧 ${visited} / ${total} 件`}>{number.format(visited)}/{number.format(total)}</b></div>

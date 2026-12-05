@@ -5,9 +5,9 @@ import { Atlas, AtlasDetail } from './Atlas.tsx'
 import { WorldDetail, WorldEditor, Worlds } from './Worlds.tsx'
 import { Collection } from './Collection.tsx'
 import { Back, Badge, Empty, Field, LinkOut, markDialogTrigger, Sheet } from './ui.tsx'
-import { addNode, emptyFilters, fresh, makeBoard, mergeCatalogs, newId, readRoute, rel, searchMatch, userWorldId, worldRef } from './model.ts'
+import { addNode, applyBoardEdit, emptyFilters, fresh, makeBoard, mergeCatalogs, newId, readRoute, rel, searchMatch, userWorldId, worldRef } from './model.ts'
 import type { Board, Catalog, Detail, Note, Personal, Route, Space, Source, World } from './model.ts'
-import { importBackup, importBoard, importCreation, initialState, readJson, readStored, validateCatalog, writeStored } from './storage.ts'
+import { importBackup, importBoard, importCreation, initialState, readJson, readStored, updatePersonal, validateCatalog, writeStored } from './storage.ts'
 import { publicDetails } from './public-index.ts'
 import { installAtlas, useInstallAvailable } from './pwa.ts'
 
@@ -19,6 +19,7 @@ const spaces = [
   { id:'collection', label:'COLLECTION', help:'保存と履歴', Icon:Library },
 ] as const
 type Modal = 'search'|'settings'|'catalog'|'restore'|'board'|'ai'|'erase'
+type BoardEdit = { before:Board; after:Board }
 type Input = { kind:'catalog'; catalog:Catalog } | {kind:'restore'; personal:Personal} | {kind:'board'; board:Board} | {kind:'ai'; world:World}
 type StoredCatalog=Catalog & { privateIndex?: { remainingSources:Source[]; coverage:object[] } }
 const loadPublic = async () => {
@@ -61,6 +62,9 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
   const [local,setLocal]=useState(initialLocal)
   const [personal,setPersonal]=useState(initial)
   const state=useRef(initial)
+  const pendingWrites=useRef(0)
+  const editSequence=useRef(0)
+  const writeFailed=useRef(false)
   const [route,setRoute]=useState<Route>(()=>readRoute(location.hash)||initial.route)
   const currentRoute=useRef(route)
   const [modal,setModal]=useState<Modal>()
@@ -78,7 +82,7 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
   const cache=useRef(new Map<string,Promise<Detail|undefined>>())
   const transition=useRef<ViewTransition | undefined>(undefined)
   const lastFocus=useRef<Record<string,string>>({})
-  const historyRef=useRef(new Map<string,{undo:Board[];redo:Board[]}>())
+  const historyRef=useRef(new Map<string,{undo:BoardEdit[];redo:BoardEdit[]}>())
   const catalogue=useMemo(()=>mergeCatalogs(base,local),[base,local])
   const worlds=useMemo(()=>[...catalogue.worlds,...personal.worlds],[catalogue.worlds,personal.worlds])
   const board=personal.boards.find(item=>item.id===personal.boardId)||personal.boards[0]
@@ -92,19 +96,59 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
     const timer=setTimeout(()=>setToast(undefined),toast.action?7000:3700)
     return ()=>clearTimeout(timer)
   },[toast])
-  function replace(value:Personal) {
+  function showPersonal(value:Personal) {
     state.current=value
     setPersonal(value)
-    if(!blockedSave) void writeStored('personal',value).then(()=>setStorageError(''),()=>setStorageError('端末内に保存できませんでした。バックアップで現在の記録を保全できます。'))
   }
-  function change(transform:(old:Personal)=>Personal) {replace(transform(state.current))}
+  function refreshRecords(value:Personal) {
+    const {scroll,filters,route,boardId}=state.current
+    const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
+    const boards=value.boards.map(next=>{
+      const previous=state.current.boards.find(item=>item.id===next.id)
+      if(!previous)return next
+      if(same(previous,next))return previous
+      return {...next,nodes:same(previous.nodes,next.nodes)?previous.nodes:next.nodes,
+        edges:same(previous.edges,next.edges)?previous.edges:next.edges}
+    })
+    showPersonal({...value,scroll,filters,route,boards,boardId:boards.some(item=>item.id===boardId)?boardId:value.boardId})
+  }
+  function change(transform:(old:Personal)=>Personal) {
+    const previous=state.current
+    showPersonal(transform(previous))
+    if(blockedSave||writeFailed.current)return
+    editSequence.current++
+    pendingWrites.current++
+    void updatePersonal(previous,transform).then(value=>{
+      pendingWrites.current--
+      if(!pendingWrites.current&&!writeFailed.current)refreshRecords(value)
+    },()=>{
+      pendingWrites.current--
+      writeFailed.current=true
+      setStorageError('端末内に保存できませんでした。バックアップで現在の記録を保全できます。')
+    })
+  }
+  useEffect(()=>{
+    if(blockedSave)return
+    let active=true
+    const sync=()=>{
+      const sequence=editSequence.current
+      if(pendingWrites.current||writeFailed.current)return
+      void readStored<Personal>('personal').then(value=>{
+        if(active&&value&&sequence===editSequence.current)refreshRecords(value)
+      },()=>{})
+    }
+    window.addEventListener('focus',sync)
+    return ()=>{active=false;window.removeEventListener('focus',sync)}
+  },[blockedSave])
   function rememberView(next:Route) {
     const previous=currentRoute.current
     const target=rel(previous)
     const ref=document.activeElement instanceof HTMLElement?document.activeElement.closest<HTMLElement>('[data-journey]')?.dataset.journey:undefined
     if(ref) lastFocus.current[target]=ref
     const seenId=next.id&&(next.space==='atlas'?next.id:next.space==='worlds'?worldRef(next.id):undefined)
-    change(old=>({...old,route:next,scroll:{...old.scroll,[target]:window.scrollY},seen:seenId?{...old.seen,[seenId]:Date.now()}:old.seen}))
+    const position=window.scrollY
+    const visited=Date.now()
+    change(old=>({...old,route:next,scroll:{...old.scroll,[target]:position},seen:seenId?{...old.seen,[seenId]:visited}:old.seen}))
   }
   function setNext(next:Route,animate:boolean) {
     if(rel(next)===rel(currentRoute.current))return
@@ -160,7 +204,8 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
     window.addEventListener('hashchange',onPop)
     const saveScroll=()=> {
       const target=rel(currentRoute.current)
-      change(old=>({...old,scroll:{...old.scroll,[target]:window.scrollY}}))
+      const position=window.scrollY
+      change(old=>({...old,scroll:{...old.scroll,[target]:position}}))
     }
     const seenId=route.id&&(route.space==='atlas'?route.id:route.space==='worlds'?worldRef(route.id):undefined)
     if(seenId)change(old=>({...old,route,seen:{...old.seen,[seenId]:Date.now()}}))
@@ -215,25 +260,27 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
   function saveNote(id:string,note:Note) {change(old=>({...old,notes:{...old.notes,[id]:note}}))}
   function toggleSaved(id:string) {
     const has=state.current.saved.includes(id)
-    change(old=>({...old,saved:has?old.saved.filter(ref=>ref!==id):[...old.saved,id]}))
+    change(old=>({...old,saved:has?old.saved.filter(ref=>ref!==id):[...new Set([...old.saved,id])]}))
     notify(has?'保存を外しました。':'コレクションに保存しました。')
   }
-  function saveBoard(next:Board,record=true) {
-    const previous=state.current.boards.find(row=>row.id===next.id)
-    if(!previous||JSON.stringify(previous)===JSON.stringify(next))return
+  function saveBoard(next:Board,record=true,before=board) {
+    if(before.id!==next.id||JSON.stringify(before)===JSON.stringify(next))return
     if(record) {
       const entry=historyRef.current.get(next.id)||{undo:[],redo:[]}
-      entry.undo=[...entry.undo.slice(-79),previous];entry.redo=[]
+      entry.undo=[...entry.undo.slice(-79),{before,after:next}];entry.redo=[]
       historyRef.current.set(next.id,entry)
     }
-    change(old=>({...old,boards:old.boards.map(row=>row.id===next.id?next:row)}))
+    change(old=>({...old,boards:old.boards.map(row=>row.id===next.id?applyBoardEdit(row,before,next):row)}))
   }
-  function selectBoard(id:string) {change(old=>({...old,boardId:id}));navigate('lab')}
+  function selectBoard(id:string) {change(old=>old.boards.some(item=>item.id===id)?{...old,boardId:id}:old);navigate('lab')}
   function appendBoard(next:Board) {change(old=>({...old,boards:[...old.boards,next],boardId:next.id}))}
   function moveHistory(which:'undo'|'redo') {
     const entry=historyRef.current.get(board.id)
-    const next=entry?.[which].pop()
-    if(entry&&next){entry[which==='undo'?'redo':'undo'].push(board);saveBoard({...next,viewport:board.viewport},false)}
+    const edit=entry?.[which].pop()
+    if(!entry||!edit)return
+    entry[which==='undo'?'redo':'undo'].push(edit)
+    const [before,next]=which==='undo'?[edit.after,edit.before]:[edit.before,edit.after]
+    saveBoard({...next,viewport:before.viewport},false,before)
   }
   function bring(ref:string,title:string,members?:string[]) {
     const next=addNode(board,ref,title)
@@ -282,15 +329,21 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
         notify('端末内にカタログを読み込みました。')
       } else if(pending.kind==='board'){
         const item=pending.board
-        appendBoard(state.current.boards.some(board=>board.id===item.id)?{...item,id:newId(),title:item.title+' のコピー'}:item)
+        const copy={...item,id:newId(),title:item.title+' のコピー'}
+        change(old=>{
+          const board=old.boards.some(row=>row.id===item.id)?copy:item
+          return {...old,boards:[...old.boards,board],boardId:board.id}
+        })
         navigate('lab')
         notify('ボードを読み込みました。')
       } else if(pending.kind==='restore'){
         if(blockedSave)throw new Error('端末の保存機能が利用できません。')
+        editSequence.current++
         await writeStored('personal',pending.personal)
+        writeFailed.current=false
+        setStorageError('')
         historyRef.current.clear()
-        state.current=pending.personal
-        setPersonal(pending.personal)
+        showPersonal(pending.personal)
         navigate(pending.personal.route.space,pending.personal.route.id,false)
         notify('バックアップを復元しました。')
       } else setWorldDraft(pending.world)
@@ -362,12 +415,12 @@ function Workspace({base,initial,initialLocal,blockedSave}: {base:Catalog;initia
       <ul className="command-results">{commandMatches.slice(0,18).map(item=><li key={item.ref}><button className="record-button" onClick={()=>{close();openRef(item.ref)}}><span className="record-text"><strong>{item.title}</strong><small>{item.sub}</small></span><ArrowRight size={16}/></button></li>)}</ul>
     </Sheet>}
     {modal==='settings'&&<Sheet title="設定" description="表示とこのブラウザのデータを管理する。" close={close}>
-      <label className="check-field motion-setting"><input type="checkbox" checked={personal.reduce} onChange={e=>change(old=>({...old,reduce:e.target.checked}))}/> 動きを減らす</label>
+      <label className="check-field motion-setting"><input type="checkbox" checked={personal.reduce} onChange={e=>{const reduce=e.target.checked;change(old=>({...old,reduce}))}}/> 動きを減らす</label>
       <button className="button secondary" onClick={()=>open('catalog')}><Import size={16}/>調査カタログの管理</button>
     </Sheet>}
     {modal==='erase'&&<Sheet title="個人記録をすべて消去" description="評価、保存、閲覧履歴、ボード、構想をこのブラウザから削除します。" close={close} describe>
       <div className="dialog-actions"><button className="button secondary" onClick={close}>キャンセル</button>
-        <button className="button danger-solid" onClick={()=>{const next=fresh();historyRef.current.clear();replace(next);close();notify('個人記録を消去しました。')}}>個人記録を消去する</button></div>
+        <button className="button danger-solid" onClick={()=>{const next=fresh();historyRef.current.clear();change(()=>next);close();notify('個人記録を消去しました。')}}>個人記録を消去する</button></div>
     </Sheet>}
     {(modal==='catalog'||modal==='restore'||modal==='board'||modal==='ai')&&<Sheet title={{catalog:'調査カタログの管理',restore:'バックアップを復元',board:'ボードを読み込む',ai:'AIの構想を取り込む'}[modal]}
       description={{catalog:'公開原典の抜粋に、端末内で調査内容を追加できます。',restore:'復元すると、このブラウザの個人記録をバックアップの内容で置き換えます。',board:'書き出したボードJSONを追加します。',ai:'ChatGPTなどの返答から、指定形式のJSONを保存して選択します。'}[modal]} close={close} describe={modal==='restore'}>

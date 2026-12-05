@@ -54,3 +54,5 @@ Create the final original brand symbol and Chrome PWA icon for FRONTIER ATLAS, a
 ## PWA とデータ境界
 
 `public/manifest.webmanifest` が Chrome の独立ウィンドウとアイコンを指定する。`src/pwa.ts` は Chrome が提供するインストールプロンプトを操作から開き、Service Worker を登録する。公開ビルドが許可したファイル一覧と内容のハッシュを `scripts/build-pwa.mjs` が生成し、`src/pwa-worker.js` が公開カタログ、詳細、遅延ロードの LAB を含めて同じ版で提供する。新しい版は開いているウィンドウが閉じた後に有効になる。個人の記録と取り込んだカタログは IndexedDB に保持する。外部原典は原典のサイトにつながる。[Chrome のマニフェスト要件](https://developer.chrome.com/docs/lighthouse/pwa/installable-manifest) · [Service Worker のライフサイクル](https://web.dev/learn/pwa/service-workers)
+
+通常タブと独立ウィンドウを併用する場合、保存は IndexedDB の同一トランザクション内で最新の記録に適用する。LAB も操作したノードと関係だけを更新する。ウィンドウに戻ると個人記録を読み直す。
